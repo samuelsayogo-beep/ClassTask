@@ -10,7 +10,7 @@
                 <span>Kembali ke Dashboard</span>
             </a>
             <h1 class="h3 fw-bold mb-1">Rayon</h1>
-            <p class="text-muted mb-0">Kelola master rayon. Disimpan tanpa relasi; siswa menyimpan nama rayon sebagai teks.</p>
+            <p class="text-muted mb-0">Setiap rayon punya kode unik. Siswa memasukkan kode di profil untuk bergabung, dan guru memakainya untuk menjadi pembimbing.</p>
         </div>
         <button type="button" class="btn ct-btn-primary d-inline-flex align-items-center gap-2"
             data-bs-toggle="modal" data-bs-target="#addRayonModal">
@@ -33,6 +33,9 @@
                         <tr>
                             <th class="ps-4" style="width: 56px;">No</th>
                             <th>Nama Rayon</th>
+                            <th>Kode</th>
+                            <th>Isi Rayon</th>
+                            <th>Pembimbing</th>
                             <th>Keterangan</th>
                             <th class="text-end pe-4">Aksi</th>
                         </tr>
@@ -42,6 +45,22 @@
                             <tr>
                                 <td class="ps-4 text-muted fw-semibold small">{{ $index + 1 }}</td>
                                 <td class="fw-bold text-dark">{{ $rayon->name }}</td>
+                                <td>
+                                    <div class="ct-code-chip font-mono fw-semibold">
+                                        <span>{{ $rayon->kode }}</span>
+                                        <button type="button" class="ct-copy-btn" title="Salin kode rayon"
+                                            onclick="copyJoinCode('{{ $rayon->kode }}', this)">
+                                            <i class="bi bi-copy"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="ct-metric-pill" style="background: #e0f2fe; color: #0369a1;">
+                                        <i class="bi bi-people"></i>
+                                        {{ $rayon->students_count }} Siswa
+                                    </span>
+                                </td>
+                                <td class="text-muted small">{{ $rayon->pembimbing?->name ?: '-' }}</td>
                                 <td class="text-muted small">{{ $rayon->keterangan ?: '-' }}</td>
                                 <td class="text-end pe-4">
                                     <div class="d-inline-flex align-items-center gap-2">
@@ -87,6 +106,10 @@
                         @enderror
                         <label class="form-label small fw-semibold mt-3">Keterangan</label>
                         <textarea name="keterangan" rows="3" class="form-control ct-input-modern">{{ old('keterangan') }}</textarea>
+                        <div class="small text-muted mt-3">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Kode rayon dibuat otomatis setelah disimpan.
+                        </div>
                     </div>
                     <div class="modal-footer border-0 pt-0">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
@@ -115,11 +138,32 @@
                                 minlength="3" maxlength="100" required>
                             <label class="form-label small fw-semibold mt-3">Keterangan</label>
                             <textarea name="keterangan" rows="3" class="form-control ct-input-modern">{{ $rayon->keterangan }}</textarea>
+
+                            <label class="form-label small fw-semibold mt-3">Kode Rayon</label>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <div class="ct-code-chip font-mono fw-semibold">
+                                    <span>{{ $rayon->kode }}</span>
+                                    <button type="button" class="ct-copy-btn" title="Salin kode rayon"
+                                        onclick="copyJoinCode('{{ $rayon->kode }}', this)">
+                                        <i class="bi bi-copy"></i>
+                                    </button>
+                                </div>
+                                <span class="text-muted small">Bagikan ke siswa dan pembimbing rayon.</span>
+                            </div>
                         </div>
                         <div class="modal-footer border-0 pt-0">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
                             <button type="submit" class="btn ct-btn-primary">Simpan Perubahan</button>
                         </div>
+                    </form>
+                    <form action="{{ route('admin.rayons.code', $rayon->id) }}" method="POST" class="px-3 pb-3">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="btn ct-action-detail w-100 d-inline-flex align-items-center justify-content-center gap-2"
+                            onclick="return confirm('Buat ulang kode rayon? Kode lama tidak akan berlaku lagi.')">
+                            <i class="bi bi-arrow-repeat"></i>
+                            <span>Buat Ulang Kode</span>
+                        </button>
                     </form>
                 </div>
             </div>

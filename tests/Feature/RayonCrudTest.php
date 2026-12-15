@@ -12,7 +12,7 @@ class RayonCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_crud_rayon_and_duplicate_name_is_rejected(): void
+    public function test_admin_can_crud_rayon_with_generated_code_and_duplicate_name_is_rejected(): void
     {
         $admin = $this->createUser('admin');
 
@@ -25,6 +25,7 @@ class RayonCrudTest extends TestCase
         $this->assertDatabaseHas('rayons', ['name' => 'Cibedug 1', 'keterangan' => 'Rayon utara']);
 
         $rayon = Rayon::where('name', 'Cibedug 1')->firstOrFail();
+        $this->assertSame(6, strlen($rayon->kode));
 
         $this->actingAs($admin)
             ->from(route('admin.rayons.index'))
@@ -37,6 +38,16 @@ class RayonCrudTest extends TestCase
             ->assertRedirect(route('admin.rayons.index'));
 
         $this->assertDatabaseHas('rayons', ['id' => $rayon->id, 'name' => 'Cibedug 2', 'keterangan' => 'Diubah']);
+
+        $oldKode = $rayon->kode;
+
+        $this->actingAs($admin)
+            ->patch(route('admin.rayons.code', $rayon->id))
+            ->assertRedirect(route('admin.rayons.index'));
+
+        $rayon->refresh();
+        $this->assertNotSame($oldKode, $rayon->kode);
+        $this->assertSame(6, strlen($rayon->kode));
 
         $this->actingAs($admin)->delete(route('admin.rayons.destroy', $rayon->id))->assertRedirect(route('admin.rayons.index'));
         $this->assertDatabaseMissing('rayons', ['id' => $rayon->id]);
@@ -56,34 +67,105 @@ class RayonCrudTest extends TestCase
         }
     }
 
-    public function test_rayon_dropdown_on_student_profile_keeps_legacy_value(): void
+    public function test_student_joins_rayon_by_entering_code_on_profile(): void
     {
         $siswa = $this->createUser('siswa');
-        $siswa->update(['rayon' => 'Cicurug 1']);
-        Rayon::create(['name' => 'Cibedug 1', 'keterangan' => 'Rayon']);
-
-        $this->actingAs($siswa)
-            ->get(route('profile.show'))
-            ->assertStatus(200)
-            ->assertSee('Pilih rayon')
-            ->assertSee('Cibedug 1')
-            ->assertSee('Cicurug 1', false)
-            ->assertSee('value="Cicurug 1" selected', false);
-    }
-
-    public function test_student_rayon_is_saved_as_text_without_foreign_key(): void
-    {
-        $siswa = $this->createUser('siswa');
-        Rayon::create(['name' => 'Cibedug 1', 'keterangan' => 'Rayon']);
+        $rayon = Rayon::create(['name' => 'Cibedug 1', 'keterangan' => 'Rayon']);
 
         $this->actingAs($siswa)
             ->put(route('profile.update'), [
                 'name' => $siswa->name,
-                'rayon' => 'Cibedug 1',
+                'rayon_code' => strtolower($rayon->kode),
             ])
             ->assertRedirect(route('profile.show'));
 
-        $this->assertDatabaseHas('users', ['id' => $siswa->id, 'rayon' => 'Cibedug 1']);
+        $this->assertDatabaseHas('users', [
+            'id' => $siswa->id,
+            'rayon_id' => $rayon->id,
+            'rayon' => 'Cibedug 1',
+        ]);
+    }
+
+    public function test_student_cannot_join_rayon_with_unknown_code(): void
+    {
+        $siswa = $this->createUser('siswa');
+
+        $this->actingAs($siswa)
+            ->from(route('profile.show'))
+            ->put(route('profile.update'), [
+                'name' => $siswa->name,
+                'rayon_code' => 'NOPE99',
+            ])
+            ->assertRedirect(route('profile.show'))
+            ->assertSessionHasErrors('rayon_code');
+
+        $this->assertNull($siswa->fresh()->rayon_id);
+    }
+
+    public function test_student_profile_shows_joined_rayon_without_code_input(): void
+    {
+        $siswa = $this->createUser('siswa');
+        $rayon = Rayon::create(['name' => 'Cibedug 1', 'keterangan' => 'Rayon']);
+        $siswa->update(['rayon_id' => $rayon->id, 'rayon' => $rayon->name]);
+
+        $this->actingAs($siswa)
+            ->get(route('profile.show'))
+            ->assertStatus(200)
+            ->assertSee('Cibedug 1')
+            ->assertSee('Kamu sudah tergabung di rayon ini.')
+            ->assertDontSee('Masukkan kode rayon');
+    }
+
+    public function test_student_without_rayon_sees_rayon_code_input(): void
+    {
+        $siswa = $this->createUser('siswa');
+
+        $this->actingAs($siswa)
+            ->get(route('profile.show'))
+            ->assertStatus(200)
+            ->assertSee('Masukkan kode rayon')
+            ->assertSee('name="rayon_code"', false);
+    }
+
+    public function test_guru_can_become_pembimbing_by_entering_rayon_code(): void
+    {
+        $guru = $this->createUser('guru');
+        $rayon = Rayon::create(['name' => 'Cibedug 1', 'keterangan' => 'Rayon']);
+
+        $this->actingAs($guru)
+            ->post(route('profile.rayon.join'), ['rayon_code' => $rayon->kode])
+            ->assertRedirect(route('profile.show'));
+
+        $this->assertDatabaseHas('users', ['id' => $guru->id, 'rayon_id' => $rayon->id]);
+
+        $guru->refresh();
+
+        $this->actingAs($guru)
+            ->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('Rayon Bimbingan')
+            ->assertSee($rayon->name)
+            ->assertSee('Buka Dashboard Pembimbing');
+
+        $this->actingAs($guru)
+            ->get(route('guru.pembimbing.dashboard'))
+            ->assertOk()
+            ->assertSee($rayon->name);
+    }
+
+    public function test_rayon_can_only_have_one_pembimbing(): void
+    {
+        $pembimbingLama = $this->createUser('guru');
+        $guruBaru = $this->createUser('guru');
+        $rayon = Rayon::create(['name' => 'Cibedug 1', 'keterangan' => 'Rayon']);
+        $pembimbingLama->update(['rayon_id' => $rayon->id]);
+
+        $this->actingAs($guruBaru)
+            ->post(route('profile.rayon.join'), ['rayon_code' => $rayon->kode])
+            ->assertRedirect(route('profile.show'))
+            ->assertSessionHas('error');
+
+        $this->assertNull($guruBaru->fresh()->rayon_id);
     }
 
     private function createUser(string $role): User

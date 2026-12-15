@@ -35,7 +35,7 @@
             <div>
                 <span class="ct-hero-badge px-3 py-2 fs-6">
                     <i class="bi bi-clipboard2-check"></i>
-                    {{ $subject->assignments->count() }} Tugas
+                    {{ $subject->assignments->count() }} Tugas &amp; Materi
                 </span>
             </div>
         </div>
@@ -48,7 +48,7 @@
                 <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#siswa-subject-tasks" type="button"
                     role="tab">
                     <i class="bi bi-clipboard2-check me-1"></i>
-                    Tugas Kelas ({{ $subject->assignments->count() }})
+                    Tugas &amp; Materi ({{ $subject->assignments->count() }})
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -69,43 +69,62 @@
                     <div class="ct-empty-icon mb-3">
                         <i class="bi bi-clipboard2"></i>
                     </div>
-                    <h6 class="fw-bold text-dark mb-1">Belum ada tugas pada mapel ini</h6>
-                    <p class="text-muted small mb-0">Tugas baru dari guru akan muncul di sini.</p>
+                    <h6 class="fw-bold text-dark mb-1">Belum ada tugas atau materi pada mapel ini</h6>
+                    <p class="text-muted small mb-0">Tugas atau materi baru dari guru akan muncul di sini.</p>
                 </div>
             @else
                 <div class="d-flex flex-column gap-3">
                     @foreach ($subject->assignments as $assignment)
                         @php
                             $submission = $submissionsByAssignment->get($assignment->id);
+                            $isMateri = $assignment->isMateri();
                         @endphp
                         <div class="ct-panel p-4">
                             <div class="d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3">
                                 <div class="d-flex align-items-start gap-3">
                                     <span class="ct-stat-icon"
-                                        style="width: 44px; height: 44px; background: #eef2ff; color: #4f46e5; font-size: 1.15rem;">
-                                        <i class="bi bi-journal-text"></i>
+                                        style="width: 44px; height: 44px; background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4f46e5' }}; font-size: 1.15rem;">
+                                        <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-journal-text' }}"></i>
                                     </span>
                                     <div>
-                                        <h5 class="fw-bold text-dark mb-1">
-                                            <a href="{{ route('siswa.assignments.show', $assignment->id) }}"
-                                                class="text-dark text-decoration-none">
-                                                {{ $assignment->title }}
-                                            </a>
-                                        </h5>
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                            <span class="ct-metric-pill"
+                                                style="background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4338ca' }}; font-size: 0.68rem;">
+                                                <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-clipboard2-check' }}"></i>
+                                                {{ $isMateri ? 'Materi' : 'Tugas' }}
+                                            </span>
+                                            <h5 class="fw-bold text-dark mb-0">
+                                                <a href="{{ route('siswa.assignments.show', $assignment->id) }}"
+                                                    class="text-dark text-decoration-none">
+                                                    {{ $assignment->title }}
+                                                </a>
+                                            </h5>
+                                        </div>
                                         <div class="small text-muted">
                                             <i class="bi bi-person me-1"></i>{{ $assignment->teacher?->name ?? 'Guru' }}
-                                            <span class="mx-1">&bull;</span>
-                                            <i class="bi bi-calendar-event me-1"></i>
-                                            {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tanpa batas' }}
+                                            @if ($isMateri)
+                                                <span class="mx-1">&bull;</span>
+                                                <i class="bi bi-calendar-plus me-1"></i>
+                                                Dipublikasikan {{ $assignment->created_at?->format('d M Y') ?? '-' }}
+                                            @else
+                                                <span class="mx-1">&bull;</span>
+                                                <i class="bi bi-calendar-event me-1"></i>
+                                                {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tanpa batas' }}
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
 
                                 <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                                    @if ($submission && ! is_null($submission->score))
+                                    @if ($isMateri)
+                                        <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
+                                            <i class="bi bi-book"></i>
+                                            Materi Bacaan
+                                        </span>
+                                    @elseif ($submission && ! is_null($submission->score))
                                         <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
                                             <i class="bi bi-award-fill"></i>
-                                            Nilai: {{ $submission->score }}/{{ $assignment->max_score }}
+                                            Nilai: {{ $submission->score }}
                                         </span>
                                     @elseif ($submission)
                                         <span class="ct-metric-pill" style="background: #e0f2fe; color: #0369a1;">

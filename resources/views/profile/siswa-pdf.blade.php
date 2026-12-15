@@ -116,7 +116,7 @@
             </tr>
             <tr>
                 <th>Rayon</th>
-                <td>{{ $user->rayon ?: $dash }}</td>
+                <td>{{ $user->rayonGroup?->name ?: ($user->rayon ?: $dash) }}</td>
             </tr>
             <tr>
                 <th>Rombel / Kelas</th>

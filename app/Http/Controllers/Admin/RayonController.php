@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Rayon;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class RayonController extends Controller
 {
     public function index()
     {
-        $rayons = Rayon::orderBy('name', 'asc')->get();
+        $rayons = Rayon::with('pembimbing')
+            ->withCount('students')
+            ->orderBy('name', 'asc')
+            ->get();
 
         return view('admin.rayons.index', compact('rayons'));
     }
@@ -27,6 +31,7 @@ class RayonController extends Controller
             'name.unique' => 'Nama rayon sudah digunakan',
         ]);
 
+        // Kode rayon dibuat otomatis dan dibagikan admin ke siswa/pembimbing.
         Rayon::create($validatedData);
 
         return redirect()->route('admin.rayons.index')->with('success', 'Rayon berhasil ditambahkan.');
@@ -48,12 +53,31 @@ class RayonController extends Controller
 
         $rayon->update($validatedData);
 
+        // Jaga nama rayon lama tetap sama untuk tampilan/export yang masih pakai kolom teks.
+        $rayon->students()->update(['rayon' => $rayon->name]);
+
         return redirect()->route('admin.rayons.index')->with('success', 'Rayon berhasil diperbarui.');
+    }
+
+    public function regenerateCode($id)
+    {
+        $rayon = Rayon::findOrFail($id);
+
+        $rayon->update([
+            'kode' => Rayon::generateKode(),
+        ]);
+
+        return redirect()->route('admin.rayons.index')->with('success', 'Kode rayon berhasil dibuat ulang.');
     }
 
     public function destroy($id)
     {
-        Rayon::findOrFail($id)->delete();
+        $rayon = Rayon::findOrFail($id);
+
+        // Bersihkan nama rayon teks lama agar tidak tampil setelah rayon dihapus.
+        User::where('rayon', $rayon->name)->update(['rayon' => null]);
+
+        $rayon->delete();
 
         return redirect()->route('admin.rayons.index')->with('success', 'Rayon berhasil dihapus.');
     }

@@ -46,9 +46,19 @@ class Assignment extends Model
         return $this->hasMany(Submission::class, 'assignment_id');
     }
 
-    // cek apakah tugas sudah lewat tenggat (tugas tanpa deadline tidak pernah kadaluarsa)
+    public function isMateri(): bool
+    {
+        return $this->assignment_type === 'materi';
+    }
+
+    public function isTugas(): bool
+    {
+        return ! $this->isMateri();
+    }
+
+    // cek apakah tugas sudah lewat tenggat (materi & tugas tanpa deadline tidak pernah kadaluarsa)
     public function isExpired()
     {
-        return $this->deadline && $this->deadline->isPast();
+        return $this->isTugas() && $this->deadline && $this->deadline->isPast();
     }
 }

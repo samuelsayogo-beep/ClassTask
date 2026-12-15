@@ -24,6 +24,7 @@ class User extends Authenticatable
         'role',
         'school_id',
         'classroom_id',
+        'rayon_id',
         'tempat_lahir',
         'tanggal_lahir',
         'angkatan',
@@ -58,6 +59,12 @@ class User extends Authenticatable
     public function classroom(): BelongsTo
     {
         return $this->belongsTo(Classroom::class, 'classroom_id');
+    }
+
+    public function rayonGroup(): BelongsTo
+    {
+        // Kolom users.rayon tetap menyimpan nama untuk data lama; relasi ini yang utama.
+        return $this->belongsTo(Rayon::class, 'rayon_id');
     }
 
     public function subjects(): BelongsToMany

@@ -6,10 +6,10 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\GuruController;
+use App\Http\Controllers\PembimbingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\UserController;
-use App\Http\Controllers\WaliController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [UserController::class, 'landing'])->name('landing');
@@ -26,6 +26,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profil', [ProfileController::class, 'show'])->name('profile.show');
     Route::get('/profil/export-pdf', [ProfileController::class, 'exportPdf'])->name('profile.export-pdf');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profil/rayon', [ProfileController::class, 'joinRayon'])->name('profile.rayon.join');
+    Route::post('/profil/rayon/leave', [ProfileController::class, 'leaveRayon'])->name('profile.rayon.leave');
 });
 
 // ADMIN
@@ -48,6 +50,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/rayons', [RayonController::class, 'index'])->name('rayons.index');
     Route::post('/rayons', [RayonController::class, 'store'])->name('rayons.store');
     Route::put('/rayons/{id}', [RayonController::class, 'update'])->name('rayons.update');
+    Route::patch('/rayons/{id}/kode', [RayonController::class, 'regenerateCode'])->name('rayons.code');
     Route::delete('/rayons/{id}', [RayonController::class, 'destroy'])->name('rayons.destroy');
 
     Route::get('/academic-years', [AcademicYearController::class, 'index'])->name('academic-years.index');
@@ -59,10 +62,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 // GURU
 Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(function () {
     Route::get('/dashboard', [GuruController::class, 'dashboard'])->name('dashboard');
-    Route::get('/wali/dashboard', [WaliController::class, 'dashboard'])->name('wali.dashboard');
-    Route::get('/wali/export', [WaliController::class, 'export'])->name('wali.export');
-    Route::post('/wali/kelas', [WaliController::class, 'joinClass'])->name('wali.join');
-    Route::post('/wali/leave', [WaliController::class, 'leaveClass'])->name('wali.leave');
+    Route::get('/pembimbing/dashboard', [PembimbingController::class, 'dashboard'])->name('pembimbing.dashboard');
+    Route::get('/pembimbing/export', [PembimbingController::class, 'export'])->name('pembimbing.export');
     Route::post('/join-subject', [GuruController::class, 'joinSubject'])->name('join');
     Route::get('/subjects/{id}', [GuruController::class, 'showSubject'])->name('subjects.show');
     Route::get('/assignments/{id}', [GuruController::class, 'showAssignment'])->name('assignments.show');
@@ -70,6 +71,7 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
     Route::get('/subjects/{id}/progress/export', [GuruController::class, 'exportProgress'])->name('subjects.progress.export');
     Route::post('/subjects/{subjectId}/assignments', [GuruController::class, 'storeAssignment'])->name('assignments.store');
     Route::patch('/assignments/{id}', [GuruController::class, 'updateAssignment'])->name('assignments.update');
+    Route::patch('/assignments/{id}/deadline', [GuruController::class, 'updateAssignmentDeadline'])->name('assignments.deadline');
     Route::delete('/assignments/{id}', [GuruController::class, 'destroyAssignment'])->name('assignments.destroy');
     Route::patch('/submissions/{submissionId}/grade', [GuruController::class, 'gradeSubmission'])->name('submissions.grade');
 });

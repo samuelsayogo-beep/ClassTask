@@ -16,7 +16,10 @@ class SiswaController extends Controller
     {
         $user = Auth::user();
         $classroom = $user->classroom?->load([
-            'subjects' => fn ($query) => $query->with(['teachers'])->withCount('assignments'),
+            'subjects' => fn ($query) => $query->with(['teachers'])->withCount([
+                'assignments as tugas_count' => fn ($countQuery) => $countQuery->where('assignment_type', 'tugas'),
+                'assignments as materi_count' => fn ($countQuery) => $countQuery->where('assignment_type', 'materi'),
+            ]),
             'students',
         ]);
 
@@ -138,6 +141,10 @@ class SiswaController extends Controller
 
         if (! $user->classroom_id || $assignment->subject->classroom_id !== $user->classroom_id) {
             abort(403, 'Kamu tidak memiliki akses ke tugas ini');
+        }
+
+        if ($assignment->isMateri()) {
+            abort(403, 'Materi tidak memerlukan pengumpulan.');
         }
 
         // tugas yang sudah kadaluarsa tidak boleh dikumpulkan / diperbarui lagi

@@ -1,8 +1,12 @@
 @extends('layouts.app')
 
-@section('title', $assignment->title.' — Ruang Guru')
+@section('title', $assignment->title)
 
 @section('content')
+    @php
+        $isMateri = $assignment->isMateri();
+    @endphp
+
     <div class="mb-3">
         <a href="{{ route('guru.subjects.show', $subject->id) }}" class="ct-back-link">
             <i class="bi bi-arrow-left"></i>
@@ -14,29 +18,44 @@
     <div class="ct-panel p-4 mb-4">
         <div class="d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3">
             <div>
-                <span class="ct-metric-pill mb-2" style="background: #eef2ff; color: #4338ca;">
-                    <i class="bi bi-journal-text"></i>{{ $subject->name }}
-                </span>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="ct-metric-pill" style="background: #eef2ff; color: #4338ca;">
+                        <i class="bi bi-journal-text"></i>{{ $subject->name }}
+                    </span>
+                    <span class="ct-metric-pill"
+                        style="background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4338ca' }};">
+                        <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-clipboard2-check' }}"></i>
+                        {{ $isMateri ? 'Materi' : 'Tugas' }}
+                    </span>
+                </div>
                 <h1 class="h3 fw-bold mb-2">{{ $assignment->title }}</h1>
                 @if ($assignment->description)
                     <p class="text-secondary mb-0">{{ $assignment->description }}</p>
                 @endif
                 <div class="d-flex flex-wrap align-items-center gap-2 small text-muted mt-2">
-                    <span><i class="bi bi-calendar-event me-1"></i>Tenggat:
-                        {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tidak dibatasi' }}</span>
-                    <span>&bull;</span>
-                    <span>Nilai maksimal: <strong>{{ $assignment->max_score }}</strong></span>
+                    @if ($isMateri)
+                        <span>
+                            <i class="bi bi-calendar-plus me-1"></i>
+                            Dipublikasikan {{ $assignment->created_at?->format('d M Y, H:i') ?? '-' }}
+                        </span>
+                    @else
+                        <span><i class="bi bi-calendar-event me-1"></i>Tenggat:
+                            {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tidak dibatasi' }}</span>
+                        <span>&bull;</span>
+                        <span>Nilai diberikan saat koreksi.</span>
+                    @endif
                 </div>
                 @if ($assignment->attachment_path)
                     <a href="{{ route('attachments.assignment', $assignment->id) }}" target="_blank"
                         class="btn btn-sm ct-action-detail d-inline-flex align-items-center gap-1 mt-3">
-                        <i class="bi bi-paperclip"></i><span>Lampiran Soal</span>
+                        <i class="bi bi-paperclip"></i><span>Lampiran {{ $isMateri ? 'Materi' : 'Soal' }}</span>
                     </a>
                 @endif
             </div>
         </div>
     </div>
 
+    @if (! $isMateri)
     {{-- Ringkasan --}}
     <div class="row g-3 mb-4">
         <div class="col-md-4">
@@ -88,7 +107,7 @@
                                 {{ $submission->submitted_at?->format('d M Y, H:i') ?? '-' }}
                             </td>
                             <td>
-                                {{ ! is_null($submission->score) ? $submission->score.'/'.$assignment->max_score : '-' }}
+                                {{ ! is_null($submission->score) ? $submission->score : '-' }}
                             </td>
                             <td class="text-end pe-4">
                                 <button type="button" class="btn ct-action-warning d-inline-flex align-items-center gap-1"
@@ -108,6 +127,20 @@
             </table>
         </div>
     </div>
+
+    <datalist id="scoreOptions">
+        <option value="A"></option>
+        <option value="A+"></option>
+        <option value="A-"></option>
+        <option value="B"></option>
+        <option value="B+"></option>
+        <option value="B-"></option>
+        <option value="C"></option>
+        <option value="C+"></option>
+        <option value="C-"></option>
+        <option value="+"></option>
+        <option value="-"></option>
+    </datalist>
 
     {{-- Satu modal per submission, dikoreksi satu-satu --}}
     @foreach ($assignment->submissions as $submission)
@@ -184,10 +217,20 @@
                                         <div class="row g-3">
                                             <div class="col-12">
                                                 <label class="form-label small fw-semibold">Nilai</label>
-                                                <input type="number" name="score" value="{{ $submission->score }}"
-                                                    min="0" max="{{ $assignment->max_score }}"
-                                                    class="form-control ct-input-modern" required>
-                                                <div class="form-text">Maksimal {{ $assignment->max_score }}</div>
+                                                <input id="score_{{ $submission->id }}" type="text" name="score"
+                                                    value="{{ $submission->score }}" list="scoreOptions" maxlength="10"
+                                                    class="form-control ct-input-modern" required
+                                                    placeholder="A / B / C / + / - / 90">
+                                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                                    @foreach (['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', '+', '-'] as $scoreOption)
+                                                        <button type="button"
+                                                            class="btn btn-outline-secondary btn-sm px-2 py-0"
+                                                            onclick="document.getElementById('score_{{ $submission->id }}').value = '{{ $scoreOption }}'">
+                                                            {{ $scoreOption }}
+                                                        </button>
+                                                    @endforeach
+                                                </div>
+                                                <div class="form-text">Bisa huruf (A/B/C), tanda (+/-), atau angka.</div>
                                             </div>
                                             <div class="col-12">
                                                 <label class="form-label small fw-semibold">Feedback</label>
@@ -208,4 +251,15 @@
             </div>
         </div>
     @endforeach
+    @else
+        <div class="ct-panel p-4 text-center">
+            <div class="ct-empty-icon mb-3" style="background: #ecfeff; color: #0e7490;">
+                <i class="bi bi-journal-richtext"></i>
+            </div>
+            <h5 class="fw-bold mb-1">Materi untuk siswa</h5>
+            <p class="text-muted small mb-0">
+                Materi ini hanya dibaca siswa dan tidak memerlukan pengumpulan atau penilaian.
+            </p>
+        </div>
+    @endif
 @endsection

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
@@ -17,12 +18,11 @@ class ProfileController extends Controller
     {
         $user = Auth::user()->load([
             'school',
+            'rayonGroup',
             'classroom' => fn ($query) => $query->withCount(['subjects', 'students']),
         ]);
 
-        $rayons = Rayon::orderBy('name')->get();
-
-        return view('profile.show', compact('user', 'rayons'));
+        return view('profile.show', compact('user'));
     }
 
     public function exportPdf()
@@ -90,12 +90,13 @@ class ProfileController extends Controller
             'no_telp' => ['nullable', 'string', 'max:30'],
             'nis' => ['nullable', 'string', 'max:50'],
             'no_absen' => ['nullable', 'string', 'max:50'],
-            'rayon' => ['nullable', 'string', 'max:100'],
+            'rayon_code' => ['nullable', 'string', 'max:10'],
         ], [
             'name.required' => 'Nama lengkap harus diisi',
             'name.min' => 'Nama lengkap minimal 3 karakter',
             'tanggal_lahir.date' => 'Format tanggal lahir tidak valid',
             'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini',
+            'rayon_code.max' => 'Kode rayon terlalu panjang',
         ]);
 
         $payload = [
@@ -109,11 +110,87 @@ class ProfileController extends Controller
             $payload['angkatan'] = $validatedData['angkatan'] ?? null;
             $payload['nis'] = $validatedData['nis'] ?? null;
             $payload['no_absen'] = $validatedData['no_absen'] ?? null;
-            $payload['rayon'] = $validatedData['rayon'] ?? null;
+
+            if (filled($validatedData['rayon_code'] ?? null)) {
+                $rayon = $this->findRayonByCode($validatedData['rayon_code']);
+
+                $payload['rayon_id'] = $rayon->id;
+                $payload['rayon'] = $rayon->name;
+            }
         }
 
         $user->update($payload);
 
         return redirect()->route('profile.show')->with('success', 'Data profil berhasil disimpan!');
+    }
+
+    public function joinRayon(Request $request)
+    {
+        $validatedData = $request->validate([
+            'rayon_code' => ['required', 'string', 'max:10'],
+        ], [
+            'rayon_code.required' => 'Kode rayon harus diisi',
+            'rayon_code.max' => 'Kode rayon terlalu panjang',
+        ]);
+
+        $user = Auth::user();
+        $rayon = $this->findRayonByCode($validatedData['rayon_code']);
+
+        if ($user->role === 'guru' && $rayon->pembimbing()->whereKeyNot($user->id)->exists()) {
+            return redirect()
+                ->route('profile.show')
+                ->with('error', 'Rayon ini sudah memiliki pembimbing lain.');
+        }
+
+        $payload = ['rayon_id' => $rayon->id];
+
+        // Nama rayon ikut disimpan untuk tampilan lama dan export PDF.
+        if ($user->role === 'siswa') {
+            $payload['rayon'] = $rayon->name;
+        }
+
+        $user->update($payload);
+
+        $message = $user->role === 'guru'
+            ? 'Berhasil menjadi pembimbing rayon '.$rayon->name.'.'
+            : 'Berhasil bergabung ke rayon '.$rayon->name.'.';
+
+        return redirect()->route('profile.show')->with('success', $message);
+    }
+
+    public function leaveRayon()
+    {
+        $user = Auth::user();
+
+        if (! $user->rayon_id) {
+            return redirect()->route('profile.show')->with('error', 'Anda belum tergabung di rayon manapun.');
+        }
+
+        $payload = ['rayon_id' => null];
+
+        if ($user->role === 'siswa') {
+            $payload['rayon'] = null;
+        }
+
+        $user->update($payload);
+
+        $message = $user->role === 'guru'
+            ? 'Anda sudah undur diri sebagai pembimbing rayon.'
+            : 'Anda sudah keluar dari rayon.';
+
+        return redirect()->route('profile.show')->with('success', $message);
+    }
+
+    private function findRayonByCode(string $code): Rayon
+    {
+        $rayon = Rayon::where('kode', strtoupper(trim($code)))->first();
+
+        if (! $rayon) {
+            throw ValidationException::withMessages([
+                'rayon_code' => 'Kode rayon tidak ditemukan.',
+            ]);
+        }
+
+        return $rayon;
     }
 }

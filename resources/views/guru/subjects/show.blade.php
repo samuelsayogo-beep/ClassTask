@@ -6,6 +6,8 @@
     @php
         $students = $subject->classroom?->students ?? collect();
         $totalStudents = $students->count();
+        $tugasCount = $subject->assignments->where('assignment_type', 'tugas')->count();
+        $materiCount = $subject->assignments->where('assignment_type', 'materi')->count();
     @endphp
 
     <div class="mb-3">
@@ -52,7 +54,7 @@
                 <button type="button" class="btn ct-hero-cta d-inline-flex align-items-center gap-2"
                     data-bs-toggle="collapse" data-bs-target="#createAssignmentBox" aria-expanded="true">
                     <i class="bi bi-plus-lg"></i>
-                    <span>Buat Tugas Baru</span>
+                    <span>Buat Tugas / Materi</span>
                 </button>
             </div>
         </div>
@@ -65,7 +67,7 @@
                 <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#guru-tab-classwork" type="button"
                     role="tab">
                     <i class="bi bi-clipboard2-check me-1"></i>
-                    Tugas Kelas ({{ $subject->assignments->count() }})
+                    Tugas &amp; Materi ({{ $subject->assignments->count() }})
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -89,46 +91,60 @@
                             <i class="bi bi-file-earmark-plus-fill"></i>
                         </span>
                         <div>
-                            <h5 class="fw-bold mb-0 fs-6">Publikasikan Tugas Baru</h5>
+                            <h5 class="fw-bold mb-0 fs-6">Publikasikan Tugas atau Materi</h5>
                             <p class="text-muted mb-0" style="font-size: 0.8rem;">
-                                Tugas akan langsung tampil di dashboard siswa kelas {{ $subject->classroom?->name }}.
+                                Tugas atau materi akan langsung tampil di dashboard siswa kelas {{ $subject->classroom?->name }}.
                             </p>
                         </div>
                     </div>
 
                     <form action="{{ route('guru.assignments.store', $subject->id) }}" method="POST" class="row g-3"
-                        enctype="multipart/form-data">
+                        enctype="multipart/form-data" data-assignment-form>
                         @csrf
-                        <div class="col-md-6">
-                            <label for="title" class="form-label small fw-semibold">Judul Tugas</label>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold d-block">Jenis Publikasi</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <input type="radio" class="btn-check" name="assignment_type" id="assignment_type_tugas"
+                                    value="tugas" @checked(old('assignment_type', 'tugas') !== 'materi')>
+                                <label class="btn btn-outline-primary btn-sm px-3" for="assignment_type_tugas">
+                                    <i class="bi bi-clipboard2-check me-1"></i>Tugas
+                                </label>
+
+                                <input type="radio" class="btn-check" name="assignment_type" id="assignment_type_materi"
+                                    value="materi" @checked(old('assignment_type') === 'materi')>
+                                <label class="btn btn-outline-primary btn-sm px-3" for="assignment_type_materi">
+                                    <i class="bi bi-journal-richtext me-1"></i>Materi
+                                </label>
+                            </div>
+                            <div class="form-text">Materi tidak memakai tenggat waktu. Nilai tugas diberikan saat koreksi.</div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <label for="title" class="form-label small fw-semibold">Judul Tugas / Materi</label>
                             <input id="title" type="text" name="title" value="{{ old('_editing') ? '' : old('title') }}"
                                 class="form-control ct-input-modern @if (! old('_editing')) @error('title') is-invalid @enderror @endif"
-                                placeholder="Contoh: Latihan Aljabar Bab 2">
+                                placeholder="Contoh: Latihan Aljabar Bab 2 / Materi Aljabar Bab 2">
                             @if (! old('_editing'))
                                 @error('title')
                                     <div class="invalid-feedback d-block fw-medium">{{ $message }}</div>
                                 @enderror
                             @endif
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4" data-type-field="tugas">
                             <label for="deadline" class="form-label small fw-semibold">Tenggat Waktu</label>
                             <input id="deadline" type="datetime-local" name="deadline" value="{{ old('deadline') }}"
                                 class="form-control ct-input-modern">
                         </div>
-                        <div class="col-md-3">
-                            <label for="max_score" class="form-label small fw-semibold">Nilai Maksimal</label>
-                            <input id="max_score" type="number" name="max_score" value="{{ old('max_score', 100) }}"
-                                min="1" max="1000" class="form-control ct-input-modern">
-                        </div>
                         <div class="col-12">
-                            <label for="description" class="form-label small fw-semibold">Instruksi / Deskripsi</label>
+                            <label for="description" class="form-label small fw-semibold">Deskripsi / Instruksi</label>
                             <textarea id="description" name="description" rows="2" class="form-control ct-input-modern"
-                                placeholder="Tuliskan panduan pengerjaan tugas untuk siswa...">{{ old('description') }}</textarea>
+                                placeholder="Tuliskan panduan pengerjaan tugas atau ringkasan materi untuk siswa...">{{ old('description') }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label for="assignment_file" class="form-label small fw-semibold">Lampiran Soal (opsional)</label>
+                            <label for="assignment_file" class="form-label small fw-semibold">Lampiran (opsional)</label>
                             <input id="assignment_file" type="file" name="assignment_file" class="form-control ct-input-modern">
-                            <div class="form-text">Foto/file pendukung tugas. Maksimal 5 MB.</div>
+                            <div class="form-text">Lampiran soal atau materi. Maksimal 5 MB.</div>
                             @error('assignment_file')
                                 <div class="text-danger small fw-medium">{{ $message }}</div>
                             @enderror
@@ -136,7 +152,7 @@
                         <div class="col-12 text-end">
                             <button type="submit" class="btn ct-btn-primary d-inline-flex align-items-center gap-2">
                                 <i class="bi bi-send-fill"></i>
-                                <span>Publikasikan Tugas</span>
+                                <span>Publikasikan</span>
                             </button>
                         </div>
                     </form>
@@ -148,13 +164,14 @@
                     <div class="ct-empty-icon mb-3">
                         <i class="bi bi-clipboard2"></i>
                     </div>
-                    <h6 class="fw-bold text-dark mb-1">Belum ada tugas</h6>
-                    <p class="text-muted small mb-0">Buat tugas pertama untuk mulai menerima pengumpulan dari siswa.</p>
+                    <h6 class="fw-bold text-dark mb-1">Belum ada tugas atau materi</h6>
+                    <p class="text-muted small mb-0">Publikasikan tugas atau materi pertama untuk siswa.</p>
                 </div>
             @else
                 <div class="d-flex flex-column gap-4">
                     @foreach ($subject->assignments as $assignment)
                         @php
+                            $isMateri = $assignment->isMateri();
                             $submissions = $assignment->submissions;
                             $gradedCount = $submissions->whereNotNull('score')->count();
                             $isEditingThis = (string) old('_editing') === (string) $assignment->id;
@@ -164,30 +181,42 @@
                                 <div class="d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3">
                                     <div class="d-flex align-items-start gap-3">
                                         <span class="ct-stat-icon"
-                                            style="width: 44px; height: 44px; background: #eef2ff; color: #4f46e5; font-size: 1.15rem;">
-                                            <i class="bi bi-journal-text"></i>
+                                            style="width: 44px; height: 44px; background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4f46e5' }}; font-size: 1.15rem;">
+                                            <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-journal-text' }}"></i>
                                         </span>
                                         <div>
-                                            <h5 class="fw-bold mb-1">
-                                                <a href="{{ route('guru.assignments.show', $assignment->id) }}"
-                                                    class="text-dark text-decoration-none">
-                                                    {{ $assignment->title }}
-                                                </a>
-                                            </h5>
-                                            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-2">
-                                                <span>
-                                                    <i class="bi bi-calendar-event me-1"></i>
-                                                    Tenggat:
-                                                    {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tidak dibatasi' }}
+                                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                                <span class="ct-metric-pill"
+                                                    style="background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4338ca' }}; font-size: 0.7rem;">
+                                                    <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-clipboard2-check' }}"></i>
+                                                    {{ $isMateri ? 'Materi' : 'Tugas' }}
                                                 </span>
-                                                @if ($assignment->isExpired())
-                                                    <span class="ct-metric-pill" style="background: #fef2f2; color: #b91c1c;">
-                                                        <i class="bi bi-hourglass-bottom"></i>
-                                                        Kadaluarsa
+                                                <h5 class="fw-bold mb-0">
+                                                    <a href="{{ route('guru.assignments.show', $assignment->id) }}"
+                                                        class="text-dark text-decoration-none">
+                                                        {{ $assignment->title }}
+                                                    </a>
+                                                </h5>
+                                            </div>
+                                            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-2">
+                                                @if ($isMateri)
+                                                    <span>
+                                                        <i class="bi bi-calendar-plus me-1"></i>
+                                                        Dipublikasikan {{ $assignment->created_at?->format('d M Y, H:i') ?? '-' }}
                                                     </span>
+                                                @else
+                                                    <span>
+                                                        <i class="bi bi-calendar-event me-1"></i>
+                                                        Tenggat:
+                                                        {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tidak dibatasi' }}
+                                                    </span>
+                                                    @if ($assignment->isExpired())
+                                                        <span class="ct-metric-pill" style="background: #fef2f2; color: #b91c1c;">
+                                                            <i class="bi bi-hourglass-bottom"></i>
+                                                            Kadaluarsa
+                                                        </span>
+                                                    @endif
                                                 @endif
-                                                <span>&bull;</span>
-                                                <span>Poin maks: <strong>{{ $assignment->max_score }}</strong></span>
                                             </div>
                                             @if ($assignment->description)
                                                 <p class="text-secondary small mb-0">{{ $assignment->description }}</p>
@@ -196,7 +225,7 @@
                                                 <div class="mt-1 small">
                                                     <a href="{{ route('attachments.assignment', $assignment->id) }}" target="_blank"
                                                         class="text-primary fw-semibold text-decoration-none">
-                                                        <i class="bi bi-paperclip me-1"></i>Lampiran Soal
+                                                        <i class="bi bi-paperclip me-1"></i>{{ $isMateri ? 'Lampiran Materi' : 'Lampiran Soal' }}
                                                     </a>
                                                 </div>
                                             @endif
@@ -204,19 +233,31 @@
                                     </div>
 
                                     <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                                        <span class="ct-metric-pill" style="background: #e0f2fe; color: #0369a1;">
-                                            <i class="bi bi-inbox-fill"></i>
-                                            {{ $submissions->count() }}/{{ $totalStudents }} Kumpul
-                                        </span>
-                                        <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
-                                            <i class="bi bi-check2-circle"></i>
-                                            {{ $gradedCount }} Dinilai
-                                        </span>
-                                        <a href="{{ route('guru.assignments.show', $assignment->id) }}"
-                                            class="btn ct-action-warning d-inline-flex align-items-center gap-1">
-                                            <i class="bi bi-pencil-square"></i>
-                                            <span>Koreksi</span>
-                                        </a>
+                                        @if ($isMateri)
+                                            <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
+                                                <i class="bi bi-book"></i>
+                                                Materi Bacaan
+                                            </span>
+                                            <a href="{{ route('guru.assignments.show', $assignment->id) }}"
+                                                class="btn ct-action-detail d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-eye"></i>
+                                                <span>Lihat</span>
+                                            </a>
+                                        @else
+                                            <span class="ct-metric-pill" style="background: #e0f2fe; color: #0369a1;">
+                                                <i class="bi bi-inbox-fill"></i>
+                                                {{ $submissions->count() }}/{{ $totalStudents }} Kumpul
+                                            </span>
+                                            <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
+                                                <i class="bi bi-check2-circle"></i>
+                                                {{ $gradedCount }} Dinilai
+                                            </span>
+                                            <a href="{{ route('guru.assignments.show', $assignment->id) }}"
+                                                class="btn ct-action-warning d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-pencil-square"></i>
+                                                <span>Koreksi</span>
+                                            </a>
+                                        @endif
                                         <button type="button" class="btn ct-action-detail d-inline-flex align-items-center gap-1"
                                             data-bs-toggle="modal"
                                             data-bs-target="#editAssignmentModal{{ $assignment->id }}">
@@ -226,13 +267,13 @@
                                         @if ($assignment->isExpired())
                                             <button type="button" class="btn ct-action-warning d-inline-flex align-items-center gap-1"
                                                 data-bs-toggle="modal"
-                                                data-bs-target="#editAssignmentModal{{ $assignment->id }}">
+                                                data-bs-target="#extendDeadlineModal{{ $assignment->id }}">
                                                 <i class="bi bi-arrow-repeat"></i>
                                                 <span>Buka Lagi</span>
                                             </button>
                                         @endif
                                         <form action="{{ route('guru.assignments.destroy', $assignment->id) }}" method="POST"
-                                            onsubmit="return confirm('Yakin hapus tugas ini?')">
+                                            onsubmit="return confirm('{{ $isMateri ? 'Yakin hapus materi ini?' : 'Yakin hapus tugas ini?' }}')">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn ct-action-delete">
@@ -243,38 +284,40 @@
                                 </div>
                             </div>
 
-                            {{-- Daftar Pengumpulan Siswa --}}
-                            <div class="border-top bg-light bg-opacity-50 p-4">
-                                <div class="d-flex align-items-center justify-content-between mb-3">
-                                    <h6 class="fw-bold mb-0 small text-uppercase text-muted" style="letter-spacing: 0.05em;">
-                                        Pengumpulan Siswa
-                                    </h6>
-                                </div>
+                            @if (! $isMateri)
+                                {{-- Daftar Pengumpulan Siswa --}}
+                                <div class="border-top bg-light bg-opacity-50 p-4">
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <h6 class="fw-bold mb-0 small text-uppercase text-muted" style="letter-spacing: 0.05em;">
+                                            Pengumpulan Siswa
+                                        </h6>
+                                    </div>
 
-                                @if ($submissions->isEmpty())
-    <p class="text-muted small mb-0 fst-italic">Belum ada siswa yang mengumpulkan tugas ini.</p>
-@else
-    <div class="d-flex flex-column gap-2">
-        @foreach ($submissions->take(2) as $submission)
-            <div class="d-flex align-items-center justify-content-between gap-2 small bg-white border rounded-3 p-2">
-                <span class="fw-semibold text-dark">{{ $submission->student?->name ?? 'Siswa' }}</span>
-                @if (! is_null($submission->score))
-                    <span class="badge rounded-pill" style="background: #ecfdf5; color: #047857;">Sudah dikoreksi</span>
-                @else
-                    <span class="badge rounded-pill" style="background: #f1f5f9; color: #64748b;">Belum dikoreksi</span>
-                @endif
-            </div>
-        @endforeach
-        @if ($submissions->count() > 2)
-            <div class="small text-muted">+{{ $submissions->count() - 2 }} siswa lainnya</div>
-        @endif
-        <div class="small text-muted">{{ $gradedCount }} sudah dikoreksi dari {{ $submissions->count() }} siswa mengumpulkan</div>
-    </div>
-@endif
-                            </div>
+                                    @if ($submissions->isEmpty())
+                                        <p class="text-muted small mb-0 fst-italic">Belum ada siswa yang mengumpulkan tugas ini.</p>
+                                    @else
+                                        <div class="d-flex flex-column gap-2">
+                                            @foreach ($submissions->take(2) as $submission)
+                                                <div class="d-flex align-items-center justify-content-between gap-2 small bg-white border rounded-3 p-2">
+                                                    <span class="fw-semibold text-dark">{{ $submission->student?->name ?? 'Siswa' }}</span>
+                                                    @if (! is_null($submission->score))
+                                                        <span class="badge rounded-pill" style="background: #ecfdf5; color: #047857;">Sudah dikoreksi</span>
+                                                    @else
+                                                        <span class="badge rounded-pill" style="background: #f1f5f9; color: #64748b;">Belum dikoreksi</span>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                            @if ($submissions->count() > 2)
+                                                <div class="small text-muted">+{{ $submissions->count() - 2 }} siswa lainnya</div>
+                                            @endif
+                                            <div class="small text-muted">{{ $gradedCount }} sudah dikoreksi dari {{ $submissions->count() }} siswa mengumpulkan</div>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
 
-                        {{-- Modal Edit Tugas --}}
+                        {{-- Modal Edit Tugas / Materi --}}
                         <div class="modal fade" id="editAssignmentModal{{ $assignment->id }}" tabindex="-1"
                             aria-labelledby="editAssignmentModalLabel{{ $assignment->id }}" aria-hidden="true">
                             <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -288,12 +331,12 @@
                                         <div class="modal-header border-0 pb-0">
                                             <div class="d-flex align-items-center gap-2">
                                                 <span class="d-inline-flex align-items-center justify-content-center rounded-3"
-                                                    style="width: 34px; height: 34px; background: #eef2ff; color: #4f46e5;">
+                                                    style="width: 34px; height: 34px; background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4f46e5' }};">
                                                     <i class="bi bi-pencil-square"></i>
                                                 </span>
                                                 <h5 class="modal-title fw-bold mb-0 fs-6"
                                                     id="editAssignmentModalLabel{{ $assignment->id }}">
-                                                    Edit Tugas
+                                                    Edit {{ $isMateri ? 'Materi' : 'Tugas' }}
                                                 </h5>
                                             </div>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal"
@@ -302,44 +345,39 @@
 
                                         <div class="modal-body">
                                             <div class="row g-3">
-                                                <div class="col-md-6">
+                                                <div class="{{ $isMateri ? 'col-12' : 'col-md-9' }}">
                                                     <label for="edit_title_{{ $assignment->id }}"
-                                                        class="form-label small fw-semibold">Judul Tugas</label>
+                                                        class="form-label small fw-semibold">Judul {{ $isMateri ? 'Materi' : 'Tugas' }}</label>
                                                     <input id="edit_title_{{ $assignment->id }}" type="text" name="title"
                                                         value="{{ $isEditingThis ? old('title') : $assignment->title }}"
                                                         class="form-control ct-input-modern @if ($isEditingThis) @error('title') is-invalid @enderror @endif"
-                                                        placeholder="Contoh: Latihan Aljabar Bab 2">
+                                                        placeholder="Contoh: {{ $isMateri ? 'Materi Aljabar Bab 2' : 'Latihan Aljabar Bab 2' }}">
                                                     @if ($isEditingThis)
                                                         @error('title')
                                                             <div class="invalid-feedback d-block fw-medium">{{ $message }}</div>
                                                         @enderror
                                                     @endif
                                                 </div>
-                                                <div class="col-md-3">
-                                                    <label for="edit_deadline_{{ $assignment->id }}"
-                                                        class="form-label small fw-semibold">Tenggat Waktu</label>
-                                                    <input id="edit_deadline_{{ $assignment->id }}" type="datetime-local"
-                                                        name="deadline"
-                                                        value="{{ $isEditingThis ? old('deadline') : $assignment->deadline?->format('Y-m-d\\TH:i') }}"
-                                                        class="form-control ct-input-modern">
-                                                </div>
-                                                <div class="col-md-3">
-                                                    <label for="edit_max_score_{{ $assignment->id }}"
-                                                        class="form-label small fw-semibold">Nilai Maksimal</label>
-                                                    <input id="edit_max_score_{{ $assignment->id }}" type="number" name="max_score"
-                                                        value="{{ $isEditingThis ? old('max_score') : $assignment->max_score }}"
-                                                        min="1" max="1000" class="form-control ct-input-modern">
-                                                </div>
+                                                @if (! $isMateri)
+                                                    <div class="col-md-3">
+                                                        <label for="edit_deadline_{{ $assignment->id }}"
+                                                            class="form-label small fw-semibold">Tenggat Waktu</label>
+                                                        <input id="edit_deadline_{{ $assignment->id }}" type="datetime-local"
+                                                            name="deadline"
+                                                            value="{{ $isEditingThis ? old('deadline') : $assignment->deadline?->format('Y-m-d\\TH:i') }}"
+                                                            class="form-control ct-input-modern">
+                                                    </div>
+                                                @endif
                                                 <div class="col-12">
                                                     <label for="edit_description_{{ $assignment->id }}"
-                                                        class="form-label small fw-semibold">Instruksi / Deskripsi</label>
+                                                        class="form-label small fw-semibold">Deskripsi / Instruksi</label>
                                                     <textarea id="edit_description_{{ $assignment->id }}" name="description"
                                                         rows="3" class="form-control ct-input-modern"
-                                                        placeholder="Tuliskan panduan pengerjaan tugas untuk siswa...">{{ $isEditingThis ? old('description') : $assignment->description }}</textarea>
+                                                        placeholder="Tuliskan panduan pengerjaan tugas atau ringkasan materi untuk siswa...">{{ $isEditingThis ? old('description') : $assignment->description }}</textarea>
                                                 </div>
                                                 <div class="col-12">
                                                     <label for="edit_assignment_file_{{ $assignment->id }}"
-                                                        class="form-label small fw-semibold">Ganti Lampiran Soal (foto/file)</label>
+                                                        class="form-label small fw-semibold">Ganti Lampiran {{ $isMateri ? 'Materi' : 'Soal' }} (foto/file)</label>
                                                     <input id="edit_assignment_file_{{ $assignment->id }}" type="file"
                                                         name="assignment_file" class="form-control ct-input-modern">
                                                     <div class="form-text">Kosongkan kalau tidak ingin mengganti lampiran. Maksimal 5 MB.</div>
@@ -372,6 +410,67 @@
                                 </div>
                             </div>
                         </div>
+
+                        @if (! $isMateri && $assignment->isExpired())
+                            {{-- Modal Buka Lagi: hanya memperbarui tenggat waktu --}}
+                            <div class="modal fade" id="extendDeadlineModal{{ $assignment->id }}" tabindex="-1"
+                                aria-labelledby="extendDeadlineModalLabel{{ $assignment->id }}" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content border-0" style="border-radius: 20px;">
+                                        <form action="{{ route('guru.assignments.deadline', $assignment->id) }}"
+                                            method="POST">
+                                            @csrf
+                                            @method('PATCH')
+
+                                            <div class="modal-header border-0 pb-0">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <span class="d-inline-flex align-items-center justify-content-center rounded-3"
+                                                        style="width: 34px; height: 34px; background: #fff7ed; color: #c2410c;">
+                                                        <i class="bi bi-arrow-repeat"></i>
+                                                    </span>
+                                                    <div>
+                                                        <h5 class="modal-title fw-bold mb-0 fs-6"
+                                                            id="extendDeadlineModalLabel{{ $assignment->id }}">
+                                                            Buka Lagi Tugas
+                                                        </h5>
+                                                        <div class="text-muted" style="font-size: 0.78rem;">
+                                                            {{ $assignment->title }}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                                    aria-label="Tutup"></button>
+                                            </div>
+
+                                            <div class="modal-body">
+                                                <p class="text-muted small">
+                                                    Hanya tenggat waktu yang diubah. Judul, deskripsi, dan lampiran tugas
+                                                    tetap seperti sebelumnya.
+                                                </p>
+                                                <label for="extend_deadline_{{ $assignment->id }}"
+                                                    class="form-label small fw-semibold">Tenggat Baru</label>
+                                                <input id="extend_deadline_{{ $assignment->id }}" type="datetime-local"
+                                                    name="deadline" class="form-control ct-input-modern" required
+                                                    min="{{ now()->format('Y-m-d\\TH:i') }}">
+                                                @error('deadline')
+                                                    <div class="text-danger small fw-medium mt-1">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="modal-footer border-0 pt-0">
+                                                <button type="button" class="btn btn-light"
+                                                    data-bs-dismiss="modal">Batal</button>
+                                                <button type="submit"
+                                                    class="btn ct-btn-primary d-inline-flex align-items-center gap-2">
+                                                    <i class="bi bi-check-lg"></i>
+                                                    <span>Buka Lagi</span>
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                     @endforeach
                 </div>
             @endif
@@ -438,7 +537,29 @@
 
 @push('scripts')
     <script>
+        function syncAssignmentTypeFields(form) {
+            const selected = form.querySelector('input[name="assignment_type"]:checked');
+            const type = selected ? selected.value : 'tugas';
+
+            form.querySelectorAll('[data-type-field="tugas"]').forEach(function (field) {
+                const isTugas = type === 'tugas';
+                field.classList.toggle('d-none', !isTugas);
+                field.querySelectorAll('input, select, textarea').forEach(function (input) {
+                    input.disabled = !isTugas;
+                });
+            });
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-assignment-form]').forEach(function (form) {
+                form.querySelectorAll('input[name="assignment_type"]').forEach(function (radio) {
+                    radio.addEventListener('change', function () {
+                        syncAssignmentTypeFields(form);
+                    });
+                });
+                syncAssignmentTypeFields(form);
+            });
+
             const editingId = @json(old('_editing'));
 
             if (editingId) {

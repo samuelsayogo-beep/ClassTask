@@ -1,17 +1,17 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard Wali Kelas - Class Task')
+@section('title', 'Dashboard Pembimbing Rayon - Class Task')
 
 @section('content')
     <div class="ct-hero mb-4">
         <div class="ct-hero-grid"></div>
         <div class="position-relative d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
             <div>
-                <span class="ct-hero-badge mb-3"><i class="bi bi-shield-check"></i>Wali Kelas</span>
+                <span class="ct-hero-badge mb-3"><i class="bi bi-people"></i>Pembimbing Rayon</span>
                 <h1 class="h3 fw-bold mb-2">Progres Siswa</h1>
-                <p class="mb-0 text-white text-opacity-75">{{ $classroom->name }} &bull; progres tugas semua mata pelajaran, tidak permapel</p>
+                <p class="mb-0 text-white text-opacity-75">{{ $rayon->name }} &bull; progres tugas semua mata pelajaran, tidak permapel</p>
             </div>
-            <a href="{{ route('guru.wali.export') }}" class="btn ct-hero-cta d-inline-flex align-items-center gap-2">
+            <a href="{{ route('guru.pembimbing.export') }}" class="btn ct-hero-cta d-inline-flex align-items-center gap-2">
                 <i class="bi bi-file-earmark-excel"></i><span>Export Excel</span>
             </a>
         </div>
@@ -19,7 +19,7 @@
 
     <div class="d-flex flex-wrap gap-2 mb-4">
         <a href="{{ route('guru.dashboard') }}" class="btn ct-action-detail">Dashboard Guru Mapel</a>
-        <a href="{{ route('guru.wali.dashboard') }}" class="btn ct-action-warning">Dashboard Wali Kelas</a>
+        <a href="{{ route('guru.pembimbing.dashboard') }}" class="btn ct-action-warning">Dashboard Pembimbing Rayon</a>
     </div>
 
     <div class="row g-3 mb-4">
@@ -77,20 +77,19 @@
         <div class="p-4"><h5 class="fw-bold mb-1">Rekap Siswa</h5><div class="small text-muted">Progres tugas siswa di seluruh mapel</div></div>
         <div class="table-responsive">
             <table class="table ct-table mb-0">
-                <thead><tr><th class="ps-4">No</th><th>No Absen</th><th>Nama</th><th>Dikerjakan</th><th>Total Tugas</th><th style="min-width:180px;">Persentase</th><th>Sudah Dinilai</th></tr></thead>
+                <thead><tr><th class="ps-4">No</th><th>Nama</th><th>Dikerjakan</th><th>Total Tugas</th><th style="min-width:180px;">Persentase</th><th>Sudah Dinilai</th></tr></thead>
                 <tbody>
                     @forelse ($studentProgress as $index => $progress)
                         <tr>
                             <td class="ps-4 text-muted small">{{ $index + 1 }}</td>
-                            <td>{{ $progress['student']->no_absen ?: '-' }}</td>
                             <td class="fw-bold">{{ $progress['student']->name }}</td>
                             <td>{{ $progress['submitted'] }}</td>
-                            <td>{{ $totalAssignments }}</td>
+                            <td>{{ $progress['total'] }}</td>
                             <td><div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1" style="height:10px;"><div class="progress-bar bg-primary" style="width:{{ $progress['percentage'] }}%;"></div></div><span class="small fw-bold">{{ $progress['percentage'] }}%</span></div></td>
                             <td>{{ $progress['graded'] }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="text-center text-muted small py-4">Belum ada siswa.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted small py-4">Belum ada siswa.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -79,8 +79,50 @@ class GuruAssignmentEditTest extends TestCase
 
         $this->assertSame('Latihan Fungsi Kuadrat Revisi', $assignment->title);
         $this->assertSame('Kerjakan soal nomor 1 sampai 10.', $assignment->description);
-        $this->assertSame(90, $assignment->max_score);
+        $this->assertNull($assignment->max_score);
         $this->assertSame('2026-12-10 15:30', $assignment->deadline?->format('Y-m-d H:i'));
+    }
+
+    public function test_guru_can_reopen_expired_assignment_by_updating_deadline_only(): void
+    {
+        $school = School::create(['name' => 'SMK Wikrama Bogor', 'address' => 'Bogor']);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'PPLG X-1',
+            'join_code' => 'CLS123',
+        ]);
+
+        $guru = $this->createUserWithRole('guru', $school);
+        $subject = $this->createSubjectWithTeacher($school, $classroom, $guru);
+
+        $assignment = Assignment::create([
+            'subject_id' => $subject->id,
+            'teacher_id' => $guru->id,
+            'title' => 'Latihan Fungsi Kuadrat',
+            'description' => 'Kerjakan soal nomor 1 sampai 5.',
+            'deadline' => now()->subDay(),
+        ]);
+
+        $this->actingAs($guru)
+            ->get(route('guru.subjects.show', $subject->id))
+            ->assertOk()
+            ->assertSee('data-bs-target="#extendDeadlineModal'.$assignment->id.'"', false)
+            ->assertSee('id="extendDeadlineModal'.$assignment->id.'"', false);
+
+        $newDeadline = now()->addDays(3)->startOfMinute();
+
+        $this->actingAs($guru)
+            ->patch(route('guru.assignments.deadline', $assignment->id), [
+                'deadline' => $newDeadline->format('Y-m-d\TH:i'),
+            ])
+            ->assertRedirect(route('guru.subjects.show', $subject->id))
+            ->assertSessionHas('success', 'Tenggat tugas berhasil diperbarui!');
+
+        $assignment->refresh();
+
+        $this->assertSame($newDeadline->format('Y-m-d H:i'), $assignment->deadline?->format('Y-m-d H:i'));
+        $this->assertSame('Latihan Fungsi Kuadrat', $assignment->title);
+        $this->assertSame('Kerjakan soal nomor 1 sampai 5.', $assignment->description);
     }
 
     public function test_guru_cannot_edit_assignment_of_subject_they_are_not_assigned_to(): void

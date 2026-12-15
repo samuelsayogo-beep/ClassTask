@@ -25,7 +25,6 @@ class Submission extends Model
     {
         return [
             'submitted_at' => 'datetime',
-            'score' => 'integer',
         ];
     }
 

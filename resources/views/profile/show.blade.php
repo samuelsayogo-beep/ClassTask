@@ -11,7 +11,7 @@
         if ($isAdmin) {
             $profileFields = [$user->school?->name, $user->school?->address, $user->no_telp, $user->email];
         } elseif ($isSiswa) {
-            $profileFields = [$user->tempat_lahir, $user->tanggal_lahir, $user->angkatan, $user->no_telp, $user->nis, $user->no_absen, $user->rayon];
+            $profileFields = [$user->tempat_lahir, $user->tanggal_lahir, $user->angkatan, $user->no_telp, $user->nis, $user->no_absen, $user->rayonGroup?->name ?? $user->rayon];
         } else {
             $profileFields = [$user->tempat_lahir, $user->tanggal_lahir, $user->no_telp];
         }
@@ -65,10 +65,10 @@
                             NIS: {{ $user->nis }}
                         </span>
                     @endif
-                    @if ($user->rayon)
+                    @if ($user->rayonGroup || $user->rayon)
                         <span class="ct-hero-badge px-3 py-2">
                             <i class="bi bi-geo-alt"></i>
-                            Rayon: {{ $user->rayon }}
+                            Rayon: {{ $user->rayonGroup?->name ?? $user->rayon }}
                         </span>
                     @endif
                 </div>
@@ -134,7 +134,7 @@
                             <i class="bi bi-door-open text-muted fs-3 d-block mb-2"></i>
                             <div class="fw-bold small text-dark mb-1">Belum tergabung di rombel</div>
                             <p class="text-muted mb-0" style="font-size: 0.78rem;">
-                                Gabung ke rombel baru menggunakan kode kelas dari Admin atau Wali Kelas.
+                                Gabung ke rombel baru menggunakan kode kelas dari Admin sekolah.
                             </p>
                         </div>
 
@@ -143,6 +143,79 @@
                             <i class="bi bi-key-fill"></i>
                             <span>Gabung Rombel Sekarang</span>
                         </a>
+                    @endif
+                </div>
+            @endif
+
+            @if ($isGuru)
+                <div class="ct-panel p-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-3"
+                                style="width: 34px; height: 34px; background: #eef2ff; color: #4f46e5;">
+                                <i class="bi bi-people"></i>
+                            </span>
+                            <h5 class="fw-bold mb-0 fs-6">Rayon Bimbingan</h5>
+                        </div>
+                        @if ($user->rayonGroup)
+                            <span class="badge rounded-pill" style="background: #ecfdf5; color: #047857;">Aktif</span>
+                        @else
+                            <span class="badge rounded-pill" style="background: #fff7ed; color: #c2410c;">Kosong</span>
+                        @endif
+                    </div>
+
+                    @if ($user->rayonGroup)
+                        <div class="p-3 rounded-4 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                            <div class="text-muted small mb-1">Rayon yang dibimbing</div>
+                            <div class="h5 fw-bold text-dark mb-2">{{ $user->rayonGroup->name }}</div>
+                            <div class="ct-code-chip font-mono fw-semibold">
+                                <span>{{ $user->rayonGroup->kode }}</span>
+                                <button type="button" class="ct-copy-btn" title="Salin kode rayon"
+                                    onclick="copyJoinCode('{{ $user->rayonGroup->kode }}', this)">
+                                    <i class="bi bi-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <p class="text-muted small mb-3">
+                            Anda bisa undur diri lalu memasukkan kode rayon lain untuk menjadi pembimbing rayon tersebut.
+                        </p>
+
+                        <a href="{{ route('guru.pembimbing.dashboard') }}"
+                            class="btn ct-action-detail w-100 mb-2 d-inline-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-speedometer2"></i>
+                            <span>Buka Dashboard Pembimbing</span>
+                        </a>
+
+                        <form action="{{ route('profile.rayon.leave') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn ct-action-delete w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2">
+                                <i class="bi bi-box-arrow-left"></i>
+                                <span>Undur Diri jadi Pembimbing</span>
+                            </button>
+                        </form>
+                    @else
+                        <div class="p-3 rounded-4 mb-3 text-center" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
+                            <i class="bi bi-people text-muted fs-3 d-block mb-2"></i>
+                            <div class="fw-bold small text-dark mb-1">Belum membimbing rayon</div>
+                            <p class="text-muted mb-0" style="font-size: 0.78rem;">
+                                Masukkan kode rayon dari Admin untuk menjadi pembimbing rayon tersebut.
+                            </p>
+                        </div>
+
+                        <form action="{{ route('profile.rayon.join') }}" method="POST" class="d-flex flex-column gap-2">
+                            @csrf
+                            <input type="text" name="rayon_code" value="{{ old('rayon_code') }}" maxlength="10"
+                                class="form-control ct-input-modern text-uppercase font-mono text-center @error('rayon_code') is-invalid @enderror"
+                                placeholder="Kode rayon" required>
+                            <button type="submit" class="btn ct-btn-primary d-inline-flex align-items-center justify-content-center gap-2">
+                                <i class="bi bi-key-fill"></i>
+                                <span>Masukkan Kode</span>
+                            </button>
+                        </form>
+                        @error('rayon_code')
+                            <div class="text-danger small fw-medium mt-1">{{ $message }}</div>
+                        @enderror
                     @endif
                 </div>
             @endif
@@ -161,68 +234,6 @@
                 <p class="text-muted small mb-3 d-flex align-items-center justify-content-between gap-2">
                     <span>{{ $filledCount }} dari {{ $totalFields }} data {{ $isAdmin ? 'sekolah' : 'biodata' }} sudah terisi.</span>
                 </p>
-
-                @if ($isAdmin)
-                    <div class="d-flex flex-column gap-2">
-                        <div class="ct-summary-row">
-                            <span class="small text-muted">Nama Sekolah</span>
-                            <span class="small fw-bold text-dark text-end ms-2">{{ $user->school?->name ?: '-' }}</span>
-                        </div>
-                        <div class="ct-summary-row">
-                            <span class="small text-muted">No. HP</span>
-                            <span class="small fw-bold text-dark">{{ $user->no_telp ?: '-' }}</span>
-                        </div>
-                        <div class="ct-summary-row">
-                            <span class="small text-muted">Email</span>
-                            <span class="small fw-bold text-dark text-truncate ms-2" style="max-width: 170px;">
-                                {{ $user->email ?: '-' }}
-                            </span>
-                        </div>
-                        <div class="ct-summary-row flex-column align-items-start gap-1">
-                            <span class="small text-muted">Alamat</span>
-                            <span class="small fw-semibold text-dark">{{ $user->school?->address ?: '-' }}</span>
-                        </div>
-                    </div>
-                @elseif ($isSiswa)
-                    <div class="d-flex flex-column gap-2">
-                        <div class="ct-summary-row">
-                            <span class="small text-muted">NIS</span>
-                            <span class="small fw-bold text-dark">{{ $user->nis ?: '-' }}</span>
-                        </div>
-                        <div class="ct-summary-row">
-                            <span class="small text-muted">Rayon</span>
-                            <span class="small fw-bold text-dark">{{ $user->rayon ?: '-' }}</span>
-                        </div>
-                        <div class="ct-summary-row">
-                            <span class="small text-muted">Angkatan</span>
-                            <span class="small fw-bold text-dark">{{ $user->angkatan ?: '-' }}</span>
-                        </div>
-                        <div class="ct-summary-row">
-                            <span class="small text-muted">No. Telepon</span>
-                            <span class="small fw-bold text-dark">{{ $user->no_telp ?: '-' }}</span>
-                        </div>
-                    </div>
-                @elseif ($isGuru)
-                    <div class="mt-3 d-flex flex-column gap-2" id="waliKelasForm">
-                        <div class="ct-summary-row"><span class="small text-muted">Wali Kelas</span><span class="small fw-bold text-dark">{{ $user->classroom?->name ?? 'Belum wali kelas' }}</span></div>
-                        @if ($user->classroom_id)
-                            <form action="{{ route('guru.wali.leave') }}" method="POST">
-                                @csrf
-                                <button type="submit" class="btn ct-action-delete btn-sm">Undur diri jadi wali kelas</button>
-                            </form>
-                        @else
-                            <form action="{{ route('guru.wali.join') }}" method="POST" class="d-flex flex-column flex-md-row gap-2">
-                                @csrf
-                                <input type="text" name="join_code" value="{{ old('join_code') }}" maxlength="6"
-                                    class="form-control ct-input-modern text-uppercase" placeholder="Kode kelas" required>
-                                <button type="submit" class="btn ct-btn-primary">Masukkan kode</button>
-                            </form>
-                        @endif
-                        @error('join_code')
-                            <div class="text-danger small fw-medium mt-1">{{ $message }}</div>
-                        @enderror
-                    </div>
-                @endif
             </div>
         </div>
 
@@ -392,22 +403,24 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label for="rayon" class="form-label small fw-semibold text-dark">Rayon</label>
-                                @php($selectedRayon = old('rayon', $user->rayon))
-                                <select id="rayon" name="rayon" class="form-select ct-input-modern @error('rayon') is-invalid @enderror">
-                                    <option value="">Pilih rayon</option>
-                                    @foreach ($rayons as $rayon)
-                                        <option value="{{ $rayon->name }}" {{ $selectedRayon === $rayon->name ? 'selected' : '' }}>
-                                            {{ $rayon->name }}
-                                        </option>
-                                    @endforeach
-                                    @if ($selectedRayon && ! $rayons->contains('name', $selectedRayon))
-                                        <option value="{{ $selectedRayon }}" selected>{{ $selectedRayon }}</option>
-                                    @endif
-                                </select>
-                                @error('rayon')
-                                    <div class="invalid-feedback d-block fw-medium">{{ $message }}</div>
-                                @enderror
+                                <label for="rayon_code" class="form-label small fw-semibold text-dark">Rayon</label>
+                                @if ($user->rayonGroup)
+                                    <div class="form-control ct-input-modern bg-light d-flex align-items-center gap-2" style="cursor: default;">
+                                        <i class="bi bi-geo-alt text-primary"></i>
+                                        <strong class="text-dark">{{ $user->rayonGroup->name }}</strong>
+                                    </div>
+                                    <div class="form-text">Kamu sudah tergabung di rayon ini.</div>
+                                @else
+                                    <input id="rayon_code" type="text" name="rayon_code" value="{{ old('rayon_code') }}"
+                                        class="form-control ct-input-modern font-mono text-uppercase @error('rayon_code') is-invalid @enderror"
+                                        maxlength="10" placeholder="Masukkan kode rayon" autocomplete="off">
+                                    <div class="form-text">
+                                        Masukkan kode rayon dari Admin untuk bergabung.
+                                    </div>
+                                    @error('rayon_code')
+                                        <div class="invalid-feedback d-block fw-medium">{{ $message }}</div>
+                                    @enderror
+                                @endif
                             </div>
                         @endif
 
@@ -430,7 +443,6 @@
         </div>
     </div>
 
-{{-- wali kelas dipindah ke kelengkapan biodata --}}
     @if ($isSiswa && $user->classroom)
         {{-- Modal Konfirmasi Keluar dari Rombel --}}
         <div class="modal fade" id="leaveClassroomModal" tabindex="-1" aria-labelledby="leaveClassroomLabel"

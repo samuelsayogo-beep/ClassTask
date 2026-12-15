@@ -27,7 +27,7 @@
                     @if ($classroom)
                         Anda tergabung di kelas <strong>{{ $classroom->name }}</strong>. Pantau seluruh mata pelajaran, tenggat tugas, dan nilai Anda di sini.
                     @else
-                        Masukkan kode kelas dari Admin atau Wali Kelas Anda untuk bergabung dan mulai mengakses mata pelajaran.
+                        Masukkan kode kelas dari Admin sekolah untuk bergabung dan mulai mengakses mata pelajaran.
                     @endif
                 </p>
             </div>
@@ -53,7 +53,7 @@
                     </div>
                     <h4 class="fw-bold mb-2">Gabung ke Kelas Anda</h4>
                     <p class="text-muted small mb-4 mx-auto" style="max-width: 420px;">
-                        Minta 6 karakter kode kelas kepada Admin sekolah atau Wali Kelas, lalu masukkan di bawah ini.
+                        Minta 6 karakter kode kelas kepada Admin sekolah, lalu masukkan di bawah ini.
                     </p>
 
                     <form action="{{ route('siswa.join') }}" method="POST" class="row g-2 justify-content-center">
@@ -80,13 +80,14 @@
     @else
         @php
             $subjects = $classroom->subjects;
+            $tugasAssignments = $assignments->where('assignment_type', 'tugas');
             $submittedCount = $submissionsByAssignment->count();
             // pisahkan tugas kadaluarsa supaya tidak ikut terhitung belum dikumpulkan
             $pendingCount = $assignments->filter(function ($assignment) use ($submissionsByAssignment) {
-                return ! $submissionsByAssignment->has($assignment->id) && ! $assignment->isExpired();
+                return $assignment->isTugas() && ! $submissionsByAssignment->has($assignment->id) && ! $assignment->isExpired();
             })->count();
             $expiredCount = $assignments->filter(function ($assignment) use ($submissionsByAssignment) {
-                return ! $submissionsByAssignment->has($assignment->id) && $assignment->isExpired();
+                return $assignment->isTugas() && ! $submissionsByAssignment->has($assignment->id) && $assignment->isExpired();
             })->count();
         @endphp
 
@@ -142,7 +143,7 @@
                     </div>
                     <div class="ct-stat-value mb-1">{{ $submittedCount }}</div>
                     <div class="fw-semibold text-dark small">Sudah Dikumpulkan</div>
-                    <div class="text-muted" style="font-size: 0.78rem;">Dari {{ $assignments->count() }} tugas</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">Dari {{ $tugasAssignments->count() }} tugas</div>
                 </div>
             </div>
 
@@ -187,7 +188,7 @@
                     <button class="nav-link" data-bs-toggle="pill" data-bs-target="#siswa-tab-tasks" type="button"
                         role="tab">
                         <i class="bi bi-clipboard2-check me-1"></i>
-                        Daftar Tugas ({{ $assignments->count() }})
+                        Tugas &amp; Materi ({{ $assignments->count() }})
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -250,7 +251,11 @@
                                             <div class="d-flex flex-wrap gap-2 mb-3">
                                                 <span class="ct-metric-pill" style="background: #f3e8ff; color: #6d28d9;">
                                                     <i class="bi bi-clipboard2-check"></i>
-                                                    {{ $subject->assignments_count }} Tugas
+                                                    {{ $subject->tugas_count }} Tugas
+                                                </span>
+                                                <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
+                                                    <i class="bi bi-journal-richtext"></i>
+                                                    {{ $subject->materi_count }} Materi
                                                 </span>
                                             </div>
 
@@ -271,13 +276,13 @@
                 </div>
             </div>
 
-            {{-- Tab 2: Daftar Tugas --}}
+            {{-- Tab 2: Daftar Tugas & Materi --}}
             <div class="tab-pane fade" id="siswa-tab-tasks" role="tabpanel">
                 <div class="ct-panel overflow-hidden">
                     <div class="p-4 pb-3 d-flex align-items-center justify-content-between">
-                        <h5 class="fw-bold mb-0">Semua Tugas Anda</h5>
+                        <h5 class="fw-bold mb-0">Semua Tugas &amp; Materi Anda</h5>
                         <span class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary fw-bold px-2 py-1">
-                            {{ $assignments->count() }} Tugas
+                            {{ $assignments->count() }} Item
                         </span>
                     </div>
 
@@ -286,15 +291,15 @@
                             <div class="ct-empty-icon mb-3">
                                 <i class="bi bi-emoji-smile"></i>
                             </div>
-                            <h6 class="fw-bold text-dark mb-1">Belum ada tugas</h6>
-                            <p class="text-muted small mb-0">Nikmati waktu luang Anda — belum ada tugas dari guru.</p>
+                            <h6 class="fw-bold text-dark mb-1">Belum ada tugas atau materi</h6>
+                            <p class="text-muted small mb-0">Nikmati waktu luang Anda — belum ada tugas atau materi dari guru.</p>
                         </div>
                     @else
                         <div class="table-responsive">
                             <table class="table ct-table mb-0">
                                 <thead>
                                     <tr>
-                                        <th class="ps-4">Tugas</th>
+                                        <th class="ps-4">Tugas / Materi</th>
                                         <th>Mata Pelajaran</th>
                                         <th>Tenggat</th>
                                         <th>Status</th>
@@ -305,10 +310,16 @@
                                     @foreach ($assignments as $assignment)
                                         @php
                                             $sub = $submissionsByAssignment->get($assignment->id);
+                                            $isMateri = $assignment->isMateri();
                                         @endphp
                                         <tr class="student-assignment-item"
-                                            data-search="{{ strtolower($assignment->title.' '.($assignment->subject?->name ?? '').' '.($assignment->teacher?->name ?? '')) }}">
+                                            data-search="{{ strtolower($assignment->title.' '.($assignment->subject?->name ?? '').' '.($assignment->teacher?->name ?? '').' '.($isMateri ? 'materi' : 'tugas')) }}">
                                             <td class="ps-4">
+                                                <span class="ct-metric-pill mb-1"
+                                                    style="background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4338ca' }}; font-size: 0.68rem;">
+                                                    <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-clipboard2-check' }}"></i>
+                                                    {{ $isMateri ? 'Materi' : 'Tugas' }}
+                                                </span>
                                                 <div class="fw-bold text-dark">{{ $assignment->title }}</div>
                                                 <div class="text-muted" style="font-size: 0.76rem;">
                                                     Oleh {{ $assignment->teacher?->name ?? 'Guru' }}
@@ -320,13 +331,22 @@
                                                 </span>
                                             </td>
                                             <td class="small text-muted">
-                                                {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tanpa batas' }}
+                                                @if ($isMateri)
+                                                    &mdash;
+                                                @else
+                                                    {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tanpa batas' }}
+                                                @endif
                                             </td>
                                             <td>
-                                                @if ($sub && ! is_null($sub->score))
+                                                @if ($isMateri)
+                                                    <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
+                                                        <i class="bi bi-book"></i>
+                                                        Materi Bacaan
+                                                    </span>
+                                                @elseif ($sub && ! is_null($sub->score))
                                                     <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
                                                         <i class="bi bi-award-fill"></i>
-                                                        Nilai: {{ $sub->score }}/{{ $assignment->max_score }}
+                                                        Nilai: {{ $sub->score }}
                                                     </span>
                                                 @elseif ($sub)
                                                     <span class="ct-metric-pill" style="background: #e0f2fe; color: #0369a1;">

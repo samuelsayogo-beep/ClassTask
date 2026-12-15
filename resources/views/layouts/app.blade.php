@@ -661,11 +661,11 @@
                             <i class="bi bi-grid-1x2 me-1"></i>
                             {{ Auth::user()->role === 'admin' ? 'Dashboard' : 'Kelas Saya' }}
                         </a>
-                        @if (Auth::user()->role === 'guru' && Auth::user()->classroom_id)
-                            <a href="{{ route('guru.wali.dashboard') }}"
-                                class="ct-nav-link {{ request()->routeIs('guru.wali.*') ? 'active' : '' }}">
-                                <i class="bi bi-shield-check me-1"></i>
-                                Wali Kelas
+                        @if (Auth::user()->role === 'guru' && Auth::user()->rayon_id)
+                            <a href="{{ route('guru.pembimbing.dashboard') }}"
+                                class="ct-nav-link {{ request()->routeIs('guru.pembimbing.*') ? 'active' : '' }}">
+                                <i class="bi bi-people me-1"></i>
+                                Pembimbing
                             </a>
                         @endif
                         @if (Auth::user()->role === 'admin')
@@ -680,11 +680,11 @@
                                 Tahun Ajaran
                             </a>
                         @endif
-                        <a href="{{ route('profile.show') }}"
+                        <!-- <a href="{{ route('profile.show') }}"
                             class="ct-nav-link {{ request()->routeIs('profile.*') ? 'active' : '' }}">
                             <i class="bi bi-person-circle me-1"></i>
                             Profil
-                        </a>
+                        </a> -->
                     </div>
                 </div>
 

@@ -20,8 +20,6 @@ class SubmissionLog extends Model
     protected function casts(): array
     {
         return [
-            'old_score' => 'integer',
-            'new_score' => 'integer',
             'changed_at' => 'datetime',
         ];
     }

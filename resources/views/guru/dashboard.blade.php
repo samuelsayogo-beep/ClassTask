@@ -24,7 +24,7 @@
                 </span>
                 <h1 class="h3 fw-bold mb-2">Halo, {{ Auth::user()->name }}</h1>
                 <p class="mb-0 text-white text-opacity-75" style="max-width: 560px; font-size: 0.95rem;">
-                    Kelola mata pelajaran yang Anda ampu, publikasikan tugas untuk siswa, dan berikan nilai secara langsung.
+                    Kelola mata pelajaran yang Anda ampu, publikasikan tugas dan materi untuk siswa, lalu berikan nilai secara langsung.
                 </p>
             </div>
 
@@ -84,7 +84,7 @@
                 </div>
                 <div class="ct-stat-value mb-1">{{ $totalAssignments }}</div>
                 <div class="fw-semibold text-dark small">Total Tugas</div>
-                <div class="text-muted" style="font-size: 0.78rem;">Dipublikasikan</div>
+                <div class="text-muted" style="font-size: 0.78rem;">{{ $totalMateri }} materi dipublikasikan</div>
             </div>
         </div>
 
@@ -208,7 +208,11 @@
                                     <div class="d-flex flex-wrap gap-2 mb-3">
                                         <span class="ct-metric-pill" style="background: #f3e8ff; color: #6d28d9;">
                                             <i class="bi bi-clipboard2-check"></i>
-                                            {{ $subject->assignments_count }} Tugas
+                                            {{ $subject->tugas_count }} Tugas
+                                        </span>
+                                        <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
+                                            <i class="bi bi-journal-richtext"></i>
+                                            {{ $subject->materi_count }} Materi
                                         </span>
                                         <span class="ct-metric-pill" style="background: #e0f2fe; color: #0369a1;">
                                             <i class="bi bi-people"></i>
@@ -216,14 +220,19 @@
                                         </span>
                                     </div>
 
-                                    <div class="small fw-semibold text-muted mb-2">Tugas Terbaru</div>
+                                    <div class="small fw-semibold text-muted mb-2">Aktivitas Terbaru</div>
                                     @if ($subject->assignments->isEmpty())
-                                        <p class="text-muted small fst-italic mb-0">Belum ada tugas yang dibuat.</p>
+                                        <p class="text-muted small fst-italic mb-0">Belum ada tugas atau materi yang dibuat.</p>
                                     @else
                                         <div class="d-flex flex-column gap-2">
                                             @foreach ($subject->assignments->take(2) as $assignment)
                                                 <div class="ct-summary-row py-2">
                                                     <span class="small fw-semibold text-dark text-truncate me-2">
+                                                        @if ($assignment->isMateri())
+                                                            <i class="bi bi-journal-richtext me-1 text-info"></i>
+                                                        @else
+                                                            <i class="bi bi-clipboard2-check me-1 text-primary"></i>
+                                                        @endif
                                                         {{ $assignment->title }}
                                                     </span>
                                                     @if ($assignment->isExpired())
@@ -234,7 +243,11 @@
                                                     @endif
                                                     <span class="badge bg-light text-muted border flex-shrink-0"
                                                         style="font-size: 0.7rem;">
-                                                        {{ $assignment->submissions_count }} kumpul
+                                                        @if ($assignment->isMateri())
+                                                            Materi
+                                                        @else
+                                                            {{ $assignment->submissions_count }} kumpul
+                                                        @endif
                                                     </span>
                                                 </div>
                                             @endforeach
@@ -279,7 +292,27 @@
             setTimeout(() => input.focus(), 250);
         }
 
+        function syncAssignmentTypeFields(form) {
+            const selected = form.querySelector('input[name="assignment_type"]:checked');
+            const type = selected ? selected.value : 'tugas';
+
+            form.querySelectorAll('[data-type-field="tugas"]').forEach((field) => {
+                const isTugas = type === 'tugas';
+                field.classList.toggle('d-none', !isTugas);
+                field.querySelectorAll('input, select, textarea').forEach((input) => {
+                    input.disabled = !isTugas;
+                });
+            });
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('[data-assignment-form]').forEach((form) => {
+                form.querySelectorAll('input[name="assignment_type"]').forEach((radio) => {
+                    radio.addEventListener('change', () => syncAssignmentTypeFields(form));
+                });
+                syncAssignmentTypeFields(form);
+            });
+
             const searchInput = document.getElementById('guru-subject-search');
             if (!searchInput) {
                 return;

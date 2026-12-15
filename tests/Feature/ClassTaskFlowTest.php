@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Assignment;
 use App\Models\Classroom;
+use App\Models\Rayon;
 use App\Models\School;
 use App\Models\Subject;
 use App\Models\Submission;
@@ -135,14 +136,14 @@ class ClassTaskFlowTest extends TestCase
 
         $this->actingAs($guru)
             ->patch(route('guru.submissions.grade', $submission->id), [
-                'score' => 95,
+                'score' => '95',
                 'feedback' => 'Sangat bagus!',
             ])
             ->assertRedirect(route('guru.subjects.show', $subject->id));
 
         $this->assertDatabaseHas('submissions', [
             'id' => $submission->id,
-            'score' => 95,
+            'score' => '95',
             'feedback' => 'Sangat bagus!',
         ]);
     }
@@ -222,6 +223,10 @@ class ClassTaskFlowTest extends TestCase
             'name' => 'PPLG XI-1',
             'join_code' => 'NEW456',
         ]);
+        $rayon = Rayon::create([
+            'name' => 'Cicurug 1',
+            'keterangan' => 'Rayon',
+        ]);
 
         $siswa = $this->createUserWithRole('siswa', $school, $oldClass);
 
@@ -244,7 +249,7 @@ class ClassTaskFlowTest extends TestCase
                 'angkatan' => '2025',
                 'no_telp' => '081234567890',
                 'nis' => '12309876',
-                'rayon' => 'Cicurug 1',
+                'rayon_code' => $rayon->kode,
             ])
             ->assertRedirect(route('profile.show'));
 
@@ -255,6 +260,7 @@ class ClassTaskFlowTest extends TestCase
             'angkatan' => '2025',
             'no_telp' => '081234567890',
             'nis' => '12309876',
+            'rayon_id' => $rayon->id,
             'rayon' => 'Cicurug 1',
         ]);
 

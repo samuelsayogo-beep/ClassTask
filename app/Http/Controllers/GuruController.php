@@ -24,11 +24,15 @@ class GuruController extends Controller
                 'classroom' => fn ($query) => $query->withCount('students'),
                 'assignments' => fn ($query) => $query->withCount('submissions')->limit(3),
             ])
-            ->withCount('assignments')
+            ->withCount([
+                'assignments as tugas_count' => fn ($query) => $query->where('assignment_type', 'tugas'),
+                'assignments as materi_count' => fn ($query) => $query->where('assignment_type', 'materi'),
+            ])
             ->get();
 
         $totalClassrooms = $subjects->pluck('classroom_id')->unique()->count();
-        $totalAssignments = $subjects->sum('assignments_count');
+        $totalAssignments = $subjects->sum('tugas_count');
+        $totalMateri = $subjects->sum('materi_count');
         $totalStudents = $subjects
             ->pluck('classroom')
             ->filter()
@@ -39,6 +43,7 @@ class GuruController extends Controller
             'subjects',
             'totalClassrooms',
             'totalAssignments',
+            'totalMateri',
             'totalStudents'
         ));
     }
@@ -79,7 +84,10 @@ class GuruController extends Controller
 
     public function progress($id)
     {
-        $subject = Auth::user()->subjects()->withCount('assignments')->findOrFail($id);
+        $subject = Auth::user()
+            ->subjects()
+            ->withCount(['assignments as assignments_count' => fn ($query) => $query->where('assignment_type', 'tugas')])
+            ->findOrFail($id);
         $totalAssignments = $subject->assignments_count ?? 0;
         $students = $this->progressStudents($subject, $totalAssignments);
 
@@ -88,7 +96,10 @@ class GuruController extends Controller
 
     public function exportProgress($id)
     {
-        $subject = Auth::user()->subjects()->withCount('assignments')->findOrFail($id);
+        $subject = Auth::user()
+            ->subjects()
+            ->withCount(['assignments as assignments_count' => fn ($query) => $query->where('assignment_type', 'tugas')])
+            ->findOrFail($id);
         $totalAssignments = $subject->assignments_count ?? 0;
         $students = $this->progressStudents($subject, $totalAssignments);
 
@@ -129,16 +140,21 @@ class GuruController extends Controller
 
     public function storeAssignment(Request $request, $subjectId)
     {
-        $subject = Auth::user()->subjects()->findOrFail($subjectId);
-
         $validatedData = $request->validate(
             $this->assignmentValidationRules(),
             $this->assignmentValidationMessages()
         );
 
+        $subject = Auth::user()
+            ->subjects()
+            ->findOrFail($subjectId);
+
+        $assignmentType = $validatedData['assignment_type'] ?? 'tugas';
+        $isMateri = $assignmentType === 'materi';
+
         $attachmentPath = null;
 
-        // Lampiran soal dari guru, disimpan di storage publik.
+        // Lampiran soal/materi dari guru, disimpan di storage publik.
         if ($request->hasFile('assignment_file')) {
             $attachmentPath = Storage::disk('public')->url(
                 $request->file('assignment_file')->store('assignments', 'public')
@@ -150,15 +166,17 @@ class GuruController extends Controller
             'teacher_id' => Auth::id(),
             'title' => $validatedData['title'],
             'description' => $validatedData['description'] ?? null,
-            'deadline' => $validatedData['deadline'] ?? null,
-            'max_score' => $validatedData['max_score'] ?? 100,
+            'deadline' => $isMateri ? null : ($validatedData['deadline'] ?? null),
+            'max_score' => null,
             'attachment_path' => $attachmentPath,
-            'assignment_type' => 'tugas',
+            'assignment_type' => $assignmentType,
         ]);
+
+        $label = $isMateri ? 'Materi' : 'Tugas';
 
         return redirect()
             ->route('guru.subjects.show', $subject->id)
-            ->with('success', 'Tugas baru berhasil dipublikasikan!');
+            ->with('success', $label.' baru berhasil dipublikasikan!');
     }
 
     public function updateAssignment(Request $request, $id)
@@ -171,6 +189,7 @@ class GuruController extends Controller
             $this->assignmentValidationMessages()
         );
 
+        $isMateri = $assignment->isMateri();
         $attachmentPath = $assignment->attachment_path;
 
         // Kalau guru memilih lampiran baru, ganti lampiran lama.
@@ -183,15 +202,14 @@ class GuruController extends Controller
         $assignment->update([
             'title' => $validatedData['title'],
             'description' => $validatedData['description'] ?? null,
-            'deadline' => $validatedData['deadline'] ?? null,
-            'max_score' => $validatedData['max_score'] ?? 100,
+            'deadline' => $isMateri ? null : ($validatedData['deadline'] ?? null),
+            'max_score' => null,
             'attachment_path' => $attachmentPath,
-            'assignment_type' => 'tugas',
         ]);
 
         return redirect()
             ->route('guru.subjects.show', $assignment->subject_id)
-            ->with('success', 'Tugas berhasil diperbarui!');
+            ->with('success', ($isMateri ? 'Materi' : 'Tugas').' berhasil diperbarui!');
     }
 
     public function destroyAssignment($id)
@@ -200,11 +218,34 @@ class GuruController extends Controller
         Auth::user()->subjects()->findOrFail($assignment->subject_id);
 
         $subjectId = $assignment->subject_id;
+        $label = $assignment->isMateri() ? 'Materi' : 'Tugas';
         $assignment->delete();
 
         return redirect()
             ->route('guru.subjects.show', $subjectId)
-            ->with('success', 'Tugas berhasil dihapus!');
+            ->with('success', $label.' berhasil dihapus!');
+    }
+
+    public function updateAssignmentDeadline(Request $request, $id)
+    {
+        $assignment = Assignment::findOrFail($id);
+        Auth::user()->subjects()->findOrFail($assignment->subject_id);
+
+        $validatedData = $request->validate([
+            'deadline' => ['required', 'date', 'after:now'],
+        ], [
+            'deadline.required' => 'Tenggat baru harus diisi',
+            'deadline.date' => 'Tenggat baru tidak valid',
+            'deadline.after' => 'Tenggat baru harus setelah waktu sekarang',
+        ]);
+
+        $assignment->update([
+            'deadline' => $validatedData['deadline'],
+        ]);
+
+        return redirect()
+            ->route('guru.subjects.show', $assignment->subject_id)
+            ->with('success', 'Tenggat tugas berhasil diperbarui!');
     }
 
     public function gradeSubmission(Request $request, $submissionId)
@@ -212,21 +253,19 @@ class GuruController extends Controller
         $submission = Submission::with('assignment')->findOrFail($submissionId);
         Auth::user()->subjects()->findOrFail($submission->assignment->subject_id);
 
-        $maxScore = $submission->assignment->max_score ?? 100;
         $validatedData = $request->validate([
-            'score' => ['required', 'integer', 'min:0', 'max:'.$maxScore],
+            'score' => ['required', 'max:10', 'regex:/^(?:[A-Za-z][+-]?|[+-]|\d{1,4})$/'],
             'feedback' => ['nullable', 'string'],
         ], [
             'score.required' => 'Nilai harus diisi',
-            'score.integer' => 'Nilai harus berupa angka',
-            'score.max' => "Nilai maksimal adalah {$maxScore}",
+            'score.regex' => 'Nilai harus berupa angka, huruf (A/B/C), atau tanda +/-',
         ]);
 
         // Transaksi memastikan nilai dan riwayat nilai tersimpan bersama atau batal bersamaan.
         try {
             DB::transaction(function () use ($submission, $validatedData) {
                 $submission->update([
-                    'score' => $validatedData['score'],
+                    'score' => Str::upper(trim((string) $validatedData['score'])),
                     'feedback' => $validatedData['feedback'] ?? null,
                 ]);
             });
@@ -246,9 +285,10 @@ class GuruController extends Controller
         return $subject->classroom
             ->students()
             ->withCount(['submissions as submitted_count' => function ($query) use ($subject) {
-                // Hanya hitung pengumpulan untuk tugas milik mapel ini.
+                // Hanya hitung pengumpulan untuk tugas milik mapel ini (materi tidak dikumpulkan).
                 $query->whereHas('assignment', function ($assignmentQuery) use ($subject) {
-                    $assignmentQuery->where('subject_id', $subject->id);
+                    $assignmentQuery->where('subject_id', $subject->id)
+                        ->where('assignment_type', 'tugas');
                 });
             }])
             ->orderBy('name')
@@ -265,14 +305,14 @@ class GuruController extends Controller
     /**
      * @return array<string, array<int, string>>
      */
-    private function assignmentValidationRules()
+    private function assignmentValidationRules(bool $requireSubject = false)
     {
         return [
+            'subject_id' => [$requireSubject ? 'required' : 'nullable', 'integer', 'exists:subjects,id'],
             'title' => ['required', 'string', 'min:3', 'max:255'],
             'description' => ['nullable', 'string'],
             'deadline' => ['nullable', 'date'],
-            'max_score' => ['nullable', 'integer', 'min:1', 'max:1000'],
-            'assignment_type' => ['nullable', 'in:tugas'],
+            'assignment_type' => ['nullable', 'in:tugas,materi'],
             'assignment_file' => ['nullable', 'file', 'max:5120'],
         ];
     }
@@ -283,12 +323,13 @@ class GuruController extends Controller
     private function assignmentValidationMessages()
     {
         return [
-            'title.required' => 'Judul tugas harus diisi',
-            'title.min' => 'Judul tugas minimal 3 karakter',
-            'assignment_type.required' => 'Tipe harus dipilih',
-            'assignment_type.in' => 'Tipe hanya tugas',
-            'assignment_file.file' => 'Lampiran soal harus berupa file',
-            'assignment_file.max' => 'Ukuran lampiran soal maksimal 5 MB',
+            'subject_id.required' => 'Mata pelajaran harus dipilih',
+            'subject_id.exists' => 'Mata pelajaran tidak ditemukan',
+            'title.required' => 'Judul harus diisi',
+            'title.min' => 'Judul minimal 3 karakter',
+            'assignment_type.in' => 'Tipe harus tugas atau materi',
+            'assignment_file.file' => 'Lampiran harus berupa file',
+            'assignment_file.max' => 'Ukuran lampiran maksimal 5 MB',
         ];
     }
 }

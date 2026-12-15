@@ -11,11 +11,11 @@ use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class WaliProgressExport implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping, WithStyles, WithTitle
+class PembimbingProgressExport implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping, WithStyles, WithTitle
 {
     private int $no = 0;
 
-    public function __construct(private $classroom, private Collection $studentProgress, private int $totalAssignments) {}
+    public function __construct(private $rayon, private Collection $studentProgress) {}
 
     public function collection(): Collection
     {
@@ -24,12 +24,12 @@ class WaliProgressExport implements FromCollection, ShouldAutoSize, WithHeadings
 
     public function title(): string
     {
-        return $this->classroom->name.' - Wali Kelas';
+        return $this->rayon->name.' - Pembimbing Rayon';
     }
 
     public function headings(): array
     {
-        return ['No', 'No Absen', 'Nama Siswa', 'Dikerjakan', 'Total Tugas', 'Persentase', 'Sudah Dinilai'];
+        return ['No', 'Nama Siswa', 'Dikerjakan', 'Total Tugas', 'Persentase', 'Sudah Dinilai'];
     }
 
     public function map($progress): array
@@ -38,10 +38,9 @@ class WaliProgressExport implements FromCollection, ShouldAutoSize, WithHeadings
 
         return [
             ++$this->no,
-            $student->no_absen ?? '-',
             $student->name,
             $progress['submitted'],
-            $this->totalAssignments,
+            $progress['total'],
             $progress['percentage'].'%',
             $progress['graded'],
         ];

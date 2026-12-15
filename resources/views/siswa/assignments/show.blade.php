@@ -3,6 +3,10 @@
 @section('title', $assignment->title.' — Ruang Siswa')
 
 @section('content')
+    @php
+        $isMateri = $assignment->isMateri();
+    @endphp
+
     <div class="mb-3">
         <a href="{{ route('siswa.subjects.show', $assignment->subject_id) }}" class="ct-back-link">
             <i class="bi bi-arrow-left"></i>
@@ -14,34 +18,51 @@
         <div class="d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3">
             <div class="d-flex align-items-start gap-3">
                 <span class="ct-stat-icon"
-                    style="width: 48px; height: 48px; background: #eef2ff; color: #4f46e5; font-size: 1.25rem;">
-                    <i class="bi bi-journal-text"></i>
+                    style="width: 48px; height: 48px; background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4f46e5' }}; font-size: 1.25rem;">
+                    <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-journal-text' }}"></i>
                 </span>
                 <div>
-                    <span class="ct-metric-pill mb-2" style="background: #eef2ff; color: #4338ca;">
-                        <i class="bi bi-book"></i>
-                        {{ $assignment->subject?->name ?? 'Mata Pelajaran' }}
-                    </span>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="ct-metric-pill" style="background: #eef2ff; color: #4338ca;">
+                            <i class="bi bi-book"></i>
+                            {{ $assignment->subject?->name ?? 'Mata Pelajaran' }}
+                        </span>
+                        <span class="ct-metric-pill"
+                            style="background: {{ $isMateri ? '#ecfeff' : '#eef2ff' }}; color: {{ $isMateri ? '#0e7490' : '#4338ca' }};">
+                            <i class="bi {{ $isMateri ? 'bi-journal-richtext' : 'bi-clipboard2-check' }}"></i>
+                            {{ $isMateri ? 'Materi' : 'Tugas' }}
+                        </span>
+                    </div>
                     <h1 class="h3 fw-bold mb-2">{{ $assignment->title }}</h1>
                     <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
                         <span><i class="bi bi-person me-1"></i>{{ $assignment->teacher?->name ?? 'Guru' }}</span>
                         <span>&bull;</span>
-                        <span>
-                            <i class="bi bi-calendar-event me-1"></i>
-                            Tenggat:
-                            {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tanpa batas' }}
-                        </span>
-                        <span>&bull;</span>
-                        <span>Poin maks: <strong>{{ $assignment->max_score }}</strong></span>
+                        @if ($isMateri)
+                            <span>
+                                <i class="bi bi-calendar-plus me-1"></i>
+                                Dipublikasikan {{ $assignment->created_at?->format('d M Y, H:i') ?? '-' }}
+                            </span>
+                        @else
+                            <span>
+                                <i class="bi bi-calendar-event me-1"></i>
+                                Tenggat:
+                                {{ $assignment->deadline ? $assignment->deadline->format('d M Y, H:i') : 'Tanpa batas' }}
+                            </span>
+                        @endif
                     </div>
                 </div>
             </div>
 
             <div class="flex-shrink-0">
-                @if ($submission && ! is_null($submission->score))
+                @if ($isMateri)
+                    <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
+                        <i class="bi bi-book"></i>
+                        Materi Bacaan
+                    </span>
+                @elseif ($submission && ! is_null($submission->score))
                     <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
                         <i class="bi bi-award-fill"></i>
-                        Nilai: {{ $submission->score }}/{{ $assignment->max_score }}
+                        Nilai: {{ $submission->score }}
                     </span>
                 @elseif ($submission)
                     <span class="ct-metric-pill" style="background: #e0f2fe; color: #0369a1;">
@@ -66,7 +87,7 @@
     <div class="row g-4 mb-4">
         <div class="col-lg-8">
             <div class="ct-panel p-4 h-100">
-                <h5 class="fw-bold mb-3">Instruksi / Deskripsi</h5>
+                <h5 class="fw-bold mb-3">{{ $isMateri ? 'Deskripsi Materi' : 'Instruksi / Deskripsi' }}</h5>
                 @if ($assignment->description)
                     <div class="small text-secondary" style="white-space: pre-wrap; overflow-wrap: anywhere;">
                         {{ $assignment->description }}
@@ -80,13 +101,13 @@
         <div class="col-lg-4">
             <div class="ct-panel p-4 h-100">
                 <h5 class="fw-bold mb-3">
-                    <i class="bi bi-paperclip me-1"></i>Lampiran Soal
+                    <i class="bi bi-paperclip me-1"></i>Lampiran {{ $isMateri ? 'Materi' : 'Soal' }}
                 </h5>
                 @if ($assignment->attachment_path)
                     <a href="{{ route('attachments.assignment', $assignment->id) }}" target="_blank" rel="noopener"
                         class="d-flex align-items-center gap-2 border rounded-3 p-3 text-decoration-none text-dark bg-light">
                         <i class="bi bi-file-earmark text-primary"></i>
-                        <span class="small fw-semibold">Buka lampiran soal</span>
+                        <span class="small fw-semibold">Buka lampiran {{ $isMateri ? 'materi' : 'soal' }}</span>
                     </a>
                 @else
                     <p class="text-muted small mb-0">Tidak ada lampiran.</p>
@@ -95,6 +116,7 @@
         </div>
     </div>
 
+    @if (! $isMateri)
     @if ($submission && ($submission->feedback || $submission->file_path || ! is_null($submission->score)))
         <div class="ct-panel p-4 mb-4">
             <h5 class="fw-bold mb-3">Jawaban & Koreksi Anda</h5>
@@ -102,7 +124,7 @@
             @if (! is_null($submission->score))
                 <div class="alert ct-alert ct-alert-success small">
                     <i class="bi bi-award me-1"></i>
-                    Nilai: <strong>{{ $submission->score }}/{{ $assignment->max_score }}</strong>
+                    Nilai: <strong>{{ $submission->score }}</strong>
                 </div>
             @endif
 
@@ -171,4 +193,5 @@
             </form>
         @endif
     </div>
+    @endif
 @endsection
