@@ -111,6 +111,35 @@ class SiswaController extends Controller
         return view('siswa.assignments.show', compact('assignment', 'submission', 'user'));
     }
 
+    public function markMaterialRead($assignmentId)
+    {
+        $user = Auth::user();
+        $assignment = Assignment::with('subject')->findOrFail($assignmentId);
+
+        if (! $user->classroom_id || $assignment->subject->classroom_id !== $user->classroom_id) {
+            abort(403, 'Kamu tidak memiliki akses ke materi ini');
+        }
+
+        if (! $assignment->isMateri()) {
+            abort(403, 'Hanya materi yang bisa ditandai sudah dibaca.');
+        }
+
+        $submission = Submission::firstOrNew([
+            'assignment_id' => $assignment->id,
+            'student_id' => $user->id,
+        ]);
+
+        if (! $submission->submitted_at) {
+            $submission->answer = $submission->answer ?: '[Materi dibaca]';
+            $submission->submitted_at = now();
+            $submission->save();
+        }
+
+        return redirect()
+            ->route('siswa.assignments.show', $assignment->id)
+            ->with('success', 'Materi ditandai sudah dibaca.');
+    }
+
     public function showSubject($id)
     {
         $user = Auth::user();

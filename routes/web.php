@@ -83,5 +83,6 @@ Route::middleware(['auth', 'role:siswa'])->prefix('siswa')->name('siswa.')->grou
     Route::post('/leave-class', [SiswaController::class, 'leaveClass'])->name('leave');
     Route::get('/subjects/{id}', [SiswaController::class, 'showSubject'])->name('subjects.show');
     Route::get('/assignments/{id}', [SiswaController::class, 'showAssignment'])->name('assignments.show');
+    Route::post('/assignments/{assignmentId}/read', [SiswaController::class, 'markMaterialRead'])->name('assignments.read');
     Route::post('/assignments/{assignmentId}/submit', [SiswaController::class, 'submitAssignment'])->name('assignments.submit');
 });

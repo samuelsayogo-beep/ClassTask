@@ -55,7 +55,72 @@
         </div>
     </div>
 
-    @if (! $isMateri)
+    @if ($isMateri)
+        @php
+            $readCount = $assignment->submissions->whereNotNull('submitted_at')->count();
+        @endphp
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="ct-stat-card">
+                    <div class="text-muted small">Sudah membaca</div>
+                    <div class="ct-stat-value">{{ $readCount }} dari {{ $totalStudents }} siswa</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="ct-stat-card">
+                    <div class="text-muted small">Belum membaca</div>
+                    <div class="ct-stat-value">{{ max($totalStudents - $readCount, 0) }}</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="ct-stat-card">
+                    <div class="text-muted small">Mapel</div>
+                    <div class="ct-stat-value fs-4">{{ $subject->classroom?->name ?? 'Kelas' }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ct-panel overflow-hidden mb-4">
+            <div class="table-responsive">
+                <table class="table ct-table mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4" style="width: 56px;">No</th>
+                            <th>Nama</th>
+                            <th>Status</th>
+                            <th>Waktu Dibaca</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($students as $index => $student)
+                            @php
+                                $readSubmission = $submissionsByStudent->get($student->id);
+                                $hasRead = $readSubmission && $readSubmission->submitted_at;
+                            @endphp
+                            <tr>
+                                <td class="ps-4 text-muted fw-semibold small">{{ $index + 1 }}</td>
+                                <td class="fw-bold text-dark">{{ $student->name }}</td>
+                                <td>
+                                    @if ($hasRead)
+                                        <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">Sudah dibaca</span>
+                                    @else
+                                        <span class="ct-metric-pill" style="background: #fff7ed; color: #c2410c;">Belum dibaca</span>
+                                    @endif
+                                </td>
+                                <td class="small text-muted">
+                                    {{ $hasRead ? $readSubmission->submitted_at->format('d M Y, H:i') : '-' }}
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="text-center text-muted small py-4">Belum ada siswa di kelas ini.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @else
     {{-- Ringkasan --}}
     <div class="row g-3 mb-4">
         <div class="col-md-4">
@@ -251,15 +316,5 @@
             </div>
         </div>
     @endforeach
-    @else
-        <div class="ct-panel p-4 text-center">
-            <div class="ct-empty-icon mb-3" style="background: #ecfeff; color: #0e7490;">
-                <i class="bi bi-journal-richtext"></i>
-            </div>
-            <h5 class="fw-bold mb-1">Materi untuk siswa</h5>
-            <p class="text-muted small mb-0">
-                Materi ini hanya dibaca siswa dan tidak memerlukan pengumpulan atau penilaian.
-            </p>
-        </div>
     @endif
 @endsection

@@ -55,10 +55,17 @@
 
             <div class="flex-shrink-0">
                 @if ($isMateri)
-                    <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
-                        <i class="bi bi-book"></i>
-                        Materi Bacaan
-                    </span>
+                    @if ($submission && $submission->submitted_at)
+                        <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
+                            <i class="bi bi-check2-circle"></i>
+                            Sudah Dibaca
+                        </span>
+                    @else
+                        <span class="ct-metric-pill" style="background: #fff7ed; color: #c2410c;">
+                            <i class="bi bi-book"></i>
+                            Belum Dibaca
+                        </span>
+                    @endif
                 @elseif ($submission && ! is_null($submission->score))
                     <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
                         <i class="bi bi-award-fill"></i>
@@ -115,6 +122,36 @@
             </div>
         </div>
     </div>
+
+    @if ($isMateri)
+        <div class="ct-panel p-4 mb-4">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div>
+                    <h5 class="fw-bold mb-1">Status Baca</h5>
+                    @if ($submission && $submission->submitted_at)
+                        <p class="text-muted small mb-0">
+                            <i class="bi bi-check2-circle text-success me-1"></i>
+                            Kamu menandai materi ini sudah dibaca pada {{ $submission->submitted_at->format('d M Y, H:i') }}.
+                        </p>
+                    @else
+                        <p class="text-muted small mb-0">
+                            Tandai materi ini setelah selesai membaca agar guru tahu kamu sudah membaca.
+                        </p>
+                    @endif
+                </div>
+
+                @if (! ($submission && $submission->submitted_at))
+                    <form action="{{ route('siswa.assignments.read', $assignment->id) }}" method="POST" class="flex-shrink-0">
+                        @csrf
+                        <button type="submit" class="btn ct-btn-primary d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-check2-circle"></i>
+                            <span>Tandai Sudah Dibaca</span>
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+    @endif
 
     @if (! $isMateri)
     @if ($submission && ($submission->feedback || $submission->file_path || ! is_null($submission->score)))

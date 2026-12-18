@@ -234,9 +234,12 @@
 
                                     <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
                                         @if ($isMateri)
-                                            <span class="ct-metric-pill" style="background: #ecfeff; color: #0e7490;">
-                                                <i class="bi bi-book"></i>
-                                                Materi Bacaan
+                                            @php
+                                                $readCount = $submissions->whereNotNull('submitted_at')->count();
+                                            @endphp
+                                            <span class="ct-metric-pill" style="background: #ecfdf5; color: #047857;">
+                                                <i class="bi bi-check2-circle"></i>
+                                                {{ $readCount }}/{{ $totalStudents }} Dibaca
                                             </span>
                                             <a href="{{ route('guru.assignments.show', $assignment->id) }}"
                                                 class="btn ct-action-detail d-inline-flex align-items-center gap-1">
@@ -284,7 +287,38 @@
                                 </div>
                             </div>
 
-                            @if (! $isMateri)
+                            @if ($isMateri)
+                                @php
+                                    $readSubmissions = $submissions->whereNotNull('submitted_at');
+                                    $readCount = $readSubmissions->count();
+                                @endphp
+                                <div class="border-top bg-light bg-opacity-50 p-4">
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <h6 class="fw-bold mb-0 small text-uppercase text-muted" style="letter-spacing: 0.05em;">
+                                            Status Baca Siswa
+                                        </h6>
+                                        <span class="small text-muted">{{ $readCount }}/{{ $totalStudents }} siswa sudah membaca</span>
+                                    </div>
+
+                                    @if ($readSubmissions->isEmpty())
+                                        <p class="text-muted small mb-0 fst-italic">Belum ada siswa yang menandai materi ini sudah dibaca.</p>
+                                    @else
+                                        <div class="d-flex flex-column gap-2">
+                                            @foreach ($readSubmissions->take(3) as $submission)
+                                                <div class="d-flex align-items-center justify-content-between gap-2 small bg-white border rounded-3 p-2">
+                                                    <span class="fw-semibold text-dark">{{ $submission->student?->name ?? 'Siswa' }}</span>
+                                                    <span class="badge rounded-pill" style="background: #ecfdf5; color: #047857;">
+                                                        Dibaca {{ $submission->submitted_at?->format('d M Y, H:i') }}
+                                                    </span>
+                                                </div>
+                                            @endforeach
+                                            @if ($readCount > 3)
+                                                <div class="small text-muted">+{{ $readCount - 3 }} siswa lainnya sudah membaca</div>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+                            @else
                                 {{-- Daftar Pengumpulan Siswa --}}
                                 <div class="border-top bg-light bg-opacity-50 p-4">
                                     <div class="d-flex align-items-center justify-content-between mb-3">

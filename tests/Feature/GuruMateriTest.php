@@ -96,7 +96,8 @@ class GuruMateriTest extends TestCase
         $this->actingAs($siswa)
             ->get(route('siswa.assignments.show', $materi->id))
             ->assertOk()
-            ->assertSee('Materi Bacaan')
+            ->assertSee('Belum Dibaca')
+            ->assertSee('Tandai Sudah Dibaca')
             ->assertDontSee('Kumpulkan Tugas');
 
         $this->actingAs($siswa)
@@ -131,5 +132,47 @@ class GuruMateriTest extends TestCase
             ->get(route('guru.subjects.progress', $subject->id))
             ->assertOk()
             ->assertViewHas('totalAssignments', 1);
+    }
+
+    public function test_siswa_can_mark_materi_as_read_and_guru_can_see_it(): void
+    {
+        [$guru, $subject, , $siswa] = $this->createGuruSubjectWithStudent();
+
+        $materi = Assignment::create([
+            'subject_id' => $subject->id,
+            'teacher_id' => $guru->id,
+            'title' => 'Materi Aljabar Bab 2',
+            'description' => 'Baca ringkasan materi berikut.',
+            'assignment_type' => 'materi',
+        ]);
+
+        $this->actingAs($siswa)
+            ->post(route('siswa.assignments.read', $materi->id))
+            ->assertRedirect(route('siswa.assignments.show', $materi->id))
+            ->assertSessionHas('success', 'Materi ditandai sudah dibaca.');
+
+        $this->assertDatabaseHas('submissions', [
+            'assignment_id' => $materi->id,
+            'student_id' => $siswa->id,
+        ]);
+
+        $this->actingAs($siswa)
+            ->get(route('siswa.assignments.show', $materi->id))
+            ->assertOk()
+            ->assertSee('Sudah Dibaca')
+            ->assertDontSee('Tandai Sudah Dibaca');
+
+        $this->actingAs($guru)
+            ->get(route('guru.subjects.show', $subject->id))
+            ->assertOk()
+            ->assertSee('1/1 Dibaca')
+            ->assertSee($siswa->name);
+
+        $this->actingAs($guru)
+            ->get(route('guru.assignments.show', $materi->id))
+            ->assertOk()
+            ->assertSee('Sudah membaca')
+            ->assertSee($siswa->name)
+            ->assertSee('Sudah dibaca');
     }
 }
